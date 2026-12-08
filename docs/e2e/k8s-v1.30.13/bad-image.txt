@@ -1,0 +1,31 @@
+# Image tag does not exist
+# expected: exit 2, first cause image-pull
+# actual:   exit 2, first cause image-pull
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/1 available, 1 updated
+No change for 10s. Most likely cause: The container image cannot be pulled [1 pod]
+  Evidence: container "app" image "nginx:does-not-exist": rpc error: code = NotFound desc = failed to pull and unpack image "docker.io/library/nginx:does-not-exist": failed to resolve reference "docker.io/library/nginx:does-not-exist": docker.io/library/nginx:does-not-exist: not found
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-bad-image",
+  "summary": "0/1 available, 1 updated",
+  "elapsed_seconds": 45.4,
+  "causes": [
+    {
+      "code": "image-pull",
+      "title": "The container image cannot be pulled",
+      "evidence": "container \"app\" image \"nginx:does-not-exist\": Back-off pulling image \"nginx:does-not-exist\"",
+      "pods": [
+        "web-5855c5f97d-g787c"
+      ]
+    }
+  ]
+}
+
+

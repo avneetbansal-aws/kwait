@@ -1,0 +1,50 @@
+"""Render docs/e2e/*/results.json into a Markdown table and put it into README.md between markers."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+START, END = "<!-- scenarios:start -->", "<!-- scenarios:end -->"
+
+
+def cell_expected(exp):
+    return f"{exp['exit']}, {exp['cause'] or '-'}"
+
+
+def cell_actual(row):
+    if row["status"] == "skipped":
+        return "skipped"
+    act = row["actual"]
+    text = f"{act['exit']}, {act['cause'] or '-'}"
+    return "match" if row["status"] == "match" else f"**MISMATCH** {text}"
+
+
+def main():
+    runs = []
+    for res in sorted((ROOT / "docs" / "e2e").glob("k8s-*/results.json")):
+        runs.append((res.parent.name, json.loads(res.read_text(encoding="utf-8"))))
+    runs.sort(key=lambda r: [int(x) for x in r[1]["versions"]["server"].lstrip("v").split(".")])
+    heads = [r[1]["versions"]["server"] for r in runs]
+    lines = ["| Scenario | Expected (exit code, first cause) | " + " | ".join(f"Actual on {h}" for h in heads) + " |",
+             "| --- | --- | " + " | ".join("---" for _ in heads) + " |"]
+    base = runs[0][1]["scenarios"]
+    for i, row in enumerate(base):
+        link = f"[{row['title']}](docs/e2e/{runs[len(runs) // 2][0]}/{row['id']}.txt)"
+        cells = [cell_actual(r[1]["scenarios"][i]) for r in runs]
+        lines.append(f"| {link} | {cell_expected(row['expected'])} | " + " | ".join(cells) + " |")
+    total = len(base)
+    matched = [sum(1 for r in run["scenarios"] if r["status"] == "match") for _, run in runs]
+    summary = ", ".join(f"{m} of {total} on {h}" for m, h in zip(matched, heads))
+    kubectl = runs[0][1]["versions"]["client"]
+    block = "\n".join([START, f"Scenarios that matched the expected result: {summary}. kubectl client {kubectl}.", "", *lines, END])
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    head, rest = readme.split(START, 1)
+    _, tail = rest.split(END, 1)
+    (ROOT / "README.md").write_text(head + block + tail, encoding="utf-8")
+    print(summary)
+
+
+if __name__ == "__main__":
+    main()

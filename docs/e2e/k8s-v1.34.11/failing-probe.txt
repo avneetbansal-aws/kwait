@@ -1,0 +1,31 @@
+# Readiness probe path returns 404
+# expected: exit 2, first cause probe-failing
+# actual:   exit 2, first cause probe-failing
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/1 available, 1 updated
+No change for 10s. Most likely cause: The readiness probe is failing [1 pod]
+  Evidence: container "app" (HTTP GET /nope on port 80): Readiness probe failed: HTTP probe failed with statuscode: 404
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-failing-probe",
+  "summary": "0/1 available, 1 updated",
+  "elapsed_seconds": 61.3,
+  "causes": [
+    {
+      "code": "probe-failing",
+      "title": "The readiness probe is failing",
+      "evidence": "container \"app\" (HTTP GET /nope on port 80): Readiness probe failed: HTTP probe failed with statuscode: 404",
+      "pods": [
+        "web-895787669-v24fv"
+      ]
+    }
+  ]
+}
+
+

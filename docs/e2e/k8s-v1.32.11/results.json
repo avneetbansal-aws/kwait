@@ -1,0 +1,521 @@
+{
+  "versions": {
+    "client": "v1.35.0",
+    "server": "v1.32.11"
+  },
+  "scenarios": [
+    {
+      "id": "healthy",
+      "title": "Healthy Deployment, 2 replicas",
+      "kind": "baseline",
+      "expected": {
+        "exit": 0,
+        "cause": null
+      },
+      "actual": {
+        "exit": 0,
+        "outcome": "ready",
+        "cause": null,
+        "cause_title": null,
+        "evidence": null,
+        "summary": "2/2 available, 2 updated",
+        "elapsed_seconds": 4.1,
+        "all_causes": []
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "slow-start",
+      "title": "Readiness probe passes after an 8 second delay",
+      "kind": "baseline",
+      "expected": {
+        "exit": 0,
+        "cause": null
+      },
+      "actual": {
+        "exit": 0,
+        "outcome": "ready",
+        "cause": null,
+        "cause_title": null,
+        "evidence": null,
+        "summary": "2/2 available, 2 updated",
+        "elapsed_seconds": 8.2,
+        "all_causes": []
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "bad-image",
+      "title": "Image tag does not exist",
+      "kind": "pod",
+      "expected": {
+        "exit": 2,
+        "cause": "image-pull"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "image-pull",
+        "cause_title": "The container image cannot be pulled",
+        "evidence": "container \"app\" image \"nginx:does-not-exist\": Back-off pulling image \"nginx:does-not-exist\": ErrImagePull: rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist\": failed to resolve reference \"docker.io/library/nginx:does-not-exist\": docker.io/li...",
+        "summary": "0/1 available, 1 updated",
+        "elapsed_seconds": 45.3,
+        "all_causes": [
+          "image-pull"
+        ]
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "bad-image-fail-fast",
+      "title": "Image tag does not exist, with --fail-fast",
+      "kind": "pod",
+      "expected": {
+        "exit": 1,
+        "cause": "image-pull"
+      },
+      "actual": {
+        "exit": 1,
+        "outcome": "failed",
+        "cause": "image-pull",
+        "cause_title": "The container image cannot be pulled",
+        "evidence": "container \"app\" image \"nginx:does-not-exist\": rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist\": failed to resolve reference \"docker.io/library/nginx:does-not-exist\": docker.io/library/nginx:does-not-exist: not found",
+        "summary": "0/1 available, 1 updated",
+        "elapsed_seconds": 2.1,
+        "all_causes": [
+          "image-pull"
+        ]
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "crash-loop",
+      "title": "Container exits with code 1",
+      "kind": "pod",
+      "expected": {
+        "exit": 2,
+        "cause": "crash-loop"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "crash-loop",
+        "cause_title": "The container keeps crashing",
+        "evidence": "container \"app\" last exit: Error (exit code 1), restarts 4",
+        "summary": "0/1 available, 1 updated",
+        "elapsed_seconds": 90.5,
+        "all_causes": [
+          "crash-loop"
+        ]
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "oom-killed",
+      "title": "Container allocates 200 MiB with a 40 MiB limit",
+      "kind": "pod",
+      "expected": {
+        "exit": 2,
+        "cause": "oom-killed"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "oom-killed",
+        "cause_title": "The container ran out of memory and was killed",
+        "evidence": "container \"app\" was OOMKilled (exit code 137, memory limit 40Mi, restarts 3)",
+        "summary": "0/1 available, 1 updated",
+        "elapsed_seconds": 90.5,
+        "all_causes": [
+          "oom-killed"
+        ]
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "missing-secret",
+      "title": "Environment variable reads a Secret that does not exist",
+      "kind": "pod",
+      "expected": {
+        "exit": 2,
+        "cause": "config-error"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "config-error",
+        "cause_title": "The container cannot be created from its configuration",
+        "evidence": "container \"app\": secret \"db-pass\" not found",
+        "summary": "0/1 available, 1 updated",
+        "elapsed_seconds": 45.3,
+        "all_causes": [
+          "config-error"
+        ]
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "failing-probe",
+      "title": "Readiness probe path returns 404",
+      "kind": "pod",
+      "expected": {
+        "exit": 2,
+        "cause": "probe-failing"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "probe-failing",
+        "cause_title": "The readiness probe is failing",
+        "evidence": "container \"app\" (HTTP GET /nope on port 80): Readiness probe failed: HTTP probe failed with statuscode: 404",
+        "summary": "0/1 available, 1 updated",
+        "elapsed_seconds": 61.8,
+        "all_causes": [
+          "probe-failing"
+        ]
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "cpu-too-big",
+      "title": "Pod requests 1000 CPUs",
+      "kind": "scheduling",
+      "expected": {
+        "exit": 2,
+        "cause": "insufficient-resources"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "insufficient-resources",
+        "cause_title": "No node has enough cpu for this pod",
+        "evidence": "0/1 nodes are available: 1 Insufficient cpu",
+        "summary": "0/1 available, 1 updated",
+        "elapsed_seconds": 45.4,
+        "all_causes": [
+          "insufficient-resources"
+        ]
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "taint",
+      "title": "Every node has a taint the pod does not tolerate",
+      "kind": "scheduling",
+      "expected": {
+        "exit": 2,
+        "cause": "taints"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "taints",
+        "cause_title": "Every node that fits is tainted and the pod does not tolerate the taint",
+        "evidence": "0/1 nodes are available: 1 node(s) had untolerated taint {kwait-test: true}",
+        "summary": "0/1 available, 1 updated",
+        "elapsed_seconds": 45.4,
+        "all_causes": [
+          "taints"
+        ]
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "node-selector",
+      "title": "Node selector matches no node",
+      "kind": "scheduling",
+      "expected": {
+        "exit": 2,
+        "cause": "affinity"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "affinity",
+        "cause_title": "The node selector or affinity matches no available node",
+        "evidence": "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector",
+        "summary": "0/1 available, 1 updated",
+        "elapsed_seconds": 45.4,
+        "all_causes": [
+          "affinity"
+        ]
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "unbound-pvc",
+      "title": "PersistentVolumeClaim names a storage class that does not exist",
+      "kind": "scheduling",
+      "expected": {
+        "exit": 2,
+        "cause": "pvc-unbound"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "pvc-unbound",
+        "cause_title": "A PersistentVolumeClaim is not bound",
+        "evidence": "PersistentVolumeClaim data is Pending (storage class: does-not-exist). 0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
+        "summary": "0/1 available, 1 updated",
+        "elapsed_seconds": 45.4,
+        "all_causes": [
+          "pvc-unbound"
+        ]
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "quota",
+      "title": "ResourceQuota allows 1 pod, Deployment wants 3",
+      "kind": "admission",
+      "expected": {
+        "exit": 2,
+        "cause": "quota-exceeded"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "quota-exceeded",
+        "cause_title": "A ResourceQuota blocks creating pods",
+        "evidence": "pods \"web-5c6687bd6b-6mtd7\" is forbidden: exceeded quota: tiny, requested: pods=1, used: pods=1, limited: pods=1",
+        "summary": "1/3 available, 1 updated",
+        "elapsed_seconds": 61.8,
+        "all_causes": [
+          "quota-exceeded"
+        ]
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "pod-security",
+      "title": "Privileged pod in a namespace that enforces the restricted profile",
+      "kind": "admission",
+      "expected": {
+        "exit": 2,
+        "cause": "pod-security"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "pod-security",
+        "cause_title": "Pod Security Admission rejected the pod",
+        "evidence": "pods \"web-5ff6868874-spxjz\" is forbidden: violates PodSecurity \"restricted:latest\": privileged (container \"app\" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container \"app\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (co...",
+        "summary": "0/1 available, 0 updated",
+        "elapsed_seconds": 61.8,
+        "all_causes": [
+          "pod-security"
+        ]
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "admission-policy",
+      "title": "ValidatingAdmissionPolicy denies every pod in the namespace",
+      "kind": "admission",
+      "expected": {
+        "exit": 2,
+        "cause": "policy-denied"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "policy-denied",
+        "cause_title": "An admission policy denied creating pods",
+        "evidence": "pods \"web-5c6687bd6b-d5xjr\" is forbidden: ValidatingAdmissionPolicy 'kwait-deny-kw-admission-policy' with binding 'kwait-deny-kw-admission-policy' denied request: pods are not allowed in this namespace",
+        "summary": "0/1 available, 0 updated",
+        "elapsed_seconds": 61.7,
+        "all_causes": [
+          "policy-denied"
+        ]
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "job-success",
+      "title": "Job that exits 0",
+      "kind": "workload",
+      "expected": {
+        "exit": 0,
+        "cause": null
+      },
+      "actual": {
+        "exit": 0,
+        "outcome": "ready",
+        "cause": null,
+        "cause_title": null,
+        "evidence": null,
+        "summary": "job complete",
+        "elapsed_seconds": 4.1,
+        "all_causes": []
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "job-failure",
+      "title": "Job that exits 1 with backoffLimit 0",
+      "kind": "workload",
+      "expected": {
+        "exit": 1,
+        "cause": "job-failed"
+      },
+      "actual": {
+        "exit": 1,
+        "outcome": "failed",
+        "cause": "job-failed",
+        "cause_title": "The job failed (BackoffLimitExceeded)",
+        "evidence": "Job has reached the specified backoff limit",
+        "summary": "job failed",
+        "elapsed_seconds": 4.1,
+        "all_causes": [
+          "job-failed"
+        ]
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "statefulset",
+      "title": "StatefulSet, 2 replicas",
+      "kind": "workload",
+      "expected": {
+        "exit": 0,
+        "cause": null
+      },
+      "actual": {
+        "exit": 0,
+        "outcome": "ready",
+        "cause": null,
+        "cause_title": null,
+        "evidence": null,
+        "summary": "2/2 ready, 2 updated",
+        "elapsed_seconds": 4.1,
+        "all_causes": []
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "daemonset",
+      "title": "DaemonSet on every node",
+      "kind": "workload",
+      "expected": {
+        "exit": 0,
+        "cause": null
+      },
+      "actual": {
+        "exit": 0,
+        "outcome": "ready",
+        "cause": null,
+        "cause_title": null,
+        "evidence": null,
+        "summary": "1/1 ready, 1 updated",
+        "elapsed_seconds": 2.1,
+        "all_causes": []
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "custom-resource",
+      "title": "cert-manager Certificate that names an Issuer that does not exist",
+      "kind": "custom resource",
+      "expected": {
+        "exit": 2,
+        "cause": "condition-false"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "condition-false",
+        "cause_title": "The Ready condition is False (DoesNotExist)",
+        "evidence": "Issuing certificate as Secret does not exist",
+        "summary": "Ready=False (DoesNotExist)",
+        "elapsed_seconds": 45.2,
+        "all_causes": [
+          "condition-false"
+        ]
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "endpoints-present",
+      "title": "Healthy Deployment behind a Service, with --endpoints",
+      "kind": "endpoints",
+      "expected": {
+        "exit": 0,
+        "cause": null
+      },
+      "actual": {
+        "exit": 0,
+        "outcome": "ready",
+        "cause": null,
+        "cause_title": null,
+        "evidence": null,
+        "summary": "2/2 available, 2 updated",
+        "elapsed_seconds": 2.1,
+        "all_causes": []
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "not-found",
+      "title": "Resource does not exist",
+      "kind": "error",
+      "expected": {
+        "exit": 3,
+        "cause": null
+      },
+      "actual": {
+        "exit": 3,
+        "outcome": "error",
+        "cause": null,
+        "cause_title": null,
+        "evidence": null,
+        "summary": "Error from server (NotFound): namespaces \"kw-not-found\" not found",
+        "elapsed_seconds": 0.0,
+        "all_causes": []
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "kubectl-missing",
+      "title": "kubectl is not on the PATH",
+      "kind": "error",
+      "expected": {
+        "exit": 3,
+        "cause": null
+      },
+      "actual": {
+        "exit": 3,
+        "outcome": "error",
+        "cause": null,
+        "cause_title": null,
+        "evidence": null,
+        "summary": "kubectl was not found on PATH",
+        "elapsed_seconds": 0.0,
+        "all_causes": []
+      },
+      "status": "match",
+      "note": ""
+    }
+  ]
+}

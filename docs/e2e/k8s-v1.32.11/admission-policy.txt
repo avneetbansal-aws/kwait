@@ -1,0 +1,29 @@
+# ValidatingAdmissionPolicy denies every pod in the namespace
+# expected: exit 2, first cause policy-denied
+# actual:   exit 2, first cause policy-denied
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/1 available, 0 updated
+No change for 10s. Most likely cause: An admission policy denied creating pods
+  Evidence: pods "web-5c6687bd6b-d5xjr" is forbidden: ValidatingAdmissionPolicy 'kwait-deny-kw-admission-policy' with binding 'kwait-deny-kw-admission-policy' denied request: pods are not allowed in this namespace
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-admission-policy",
+  "summary": "0/1 available, 0 updated",
+  "elapsed_seconds": 61.7,
+  "causes": [
+    {
+      "code": "policy-denied",
+      "title": "An admission policy denied creating pods",
+      "evidence": "pods \"web-5c6687bd6b-d5xjr\" is forbidden: ValidatingAdmissionPolicy 'kwait-deny-kw-admission-policy' with binding 'kwait-deny-kw-admission-policy' denied request: pods are not allowed in this namespace",
+      "pods": []
+    }
+  ]
+}
+
+

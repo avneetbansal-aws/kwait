@@ -1,0 +1,31 @@
+# Node selector matches no node
+# expected: exit 2, first cause affinity
+# actual:   exit 2, first cause affinity
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/1 available, 1 updated
+No change for 10s. Most likely cause: The node selector or affinity matches no available node [1 pod]
+  Evidence: 0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-node-selector",
+  "summary": "0/1 available, 1 updated",
+  "elapsed_seconds": 45.4,
+  "causes": [
+    {
+      "code": "affinity",
+      "title": "The node selector or affinity matches no available node",
+      "evidence": "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector",
+      "pods": [
+        "web-6cb554c59-f2s8n"
+      ]
+    }
+  ]
+}
+
+

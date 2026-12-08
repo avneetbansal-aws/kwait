@@ -1,0 +1,31 @@
+# Every node has a taint the pod does not tolerate
+# expected: exit 2, first cause taints
+# actual:   exit 2, first cause taints
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/1 available, 1 updated
+No change for 10s. Most likely cause: Every node that fits is tainted and the pod does not tolerate the taint [1 pod]
+  Evidence: 0/1 nodes are available: 1 node(s) had untolerated taint(s)
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-taint",
+  "summary": "0/1 available, 1 updated",
+  "elapsed_seconds": 47.0,
+  "causes": [
+    {
+      "code": "taints",
+      "title": "Every node that fits is tainted and the pod does not tolerate the taint",
+      "evidence": "0/1 nodes are available: 1 node(s) had untolerated taint(s)",
+      "pods": [
+        "web-5d755b7b55-xw6qt"
+      ]
+    }
+  ]
+}
+
+

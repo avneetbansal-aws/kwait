@@ -1,0 +1,29 @@
+# Privileged pod in a namespace that enforces the restricted profile
+# expected: exit 2, first cause pod-security
+# actual:   exit 2, first cause pod-security
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/1 available, 0 updated
+No change for 10s. Most likely cause: Pod Security Admission rejected the pod
+  Evidence: pods "web-5ff6868874-spxjz" is forbidden: violates PodSecurity "restricted:latest": privileged (container "app" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container "app" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (co...
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-pod-security",
+  "summary": "0/1 available, 0 updated",
+  "elapsed_seconds": 61.8,
+  "causes": [
+    {
+      "code": "pod-security",
+      "title": "Pod Security Admission rejected the pod",
+      "evidence": "pods \"web-5ff6868874-spxjz\" is forbidden: violates PodSecurity \"restricted:latest\": privileged (container \"app\" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container \"app\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (co...",
+      "pods": []
+    }
+  ]
+}
+
+

@@ -16,6 +16,59 @@ This sample comes from a test fixture, not a live cluster (see "How it was teste
 
 It is a small Python program with no dependencies. It calls `kubectl`, so it uses your current context and needs no Kubernetes client library. It only runs `kubectl get`. It never changes the cluster.
 
+## Adoption and tested scenarios
+
+**Maturity.** Version 0.1.0. The exit codes 0 to 3 are the stable interface. The wording of explanations and the JSON fields may still change before 1.0. The tool is read-only: the tests fail if it ever runs a `kubectl` verb other than `get`.
+
+**Where it fits.** Use it where a script needs to know that a deployment finished, and where a person needs to know why it did not. It replaces `kubectl rollout status` or `kubectl wait` in a CI/CD step after `kubectl apply`, `helm upgrade` or a GitOps sync, and works for any resource with a `Ready` or `Available` condition. A step that fails now says which cause is most likely instead of printing a timeout.
+
+```
+kubectl apply -f deploy.yaml
+kwait deployment/web -n shop --timeout 300 --fail-fast || exit 1
+```
+
+**How it was tested.** Every scenario below was run on real kind clusters in GitHub Actions, on three Kubernetes versions. The expected exit code and the expected first cause were written before the run, in `e2e/scenarios.py`. The Actual columns are the recorded results. Each scenario name links to the full recorded output (progress lines, explanation and JSON) for Kubernetes 1.32. Output for the other versions is in `docs/e2e/`.
+
+<!-- scenarios:start -->
+Scenarios that matched the expected result: 23 of 23 on v1.30.13, 23 of 23 on v1.32.11, 23 of 23 on v1.34.11. kubectl client v1.35.0.
+
+| Scenario | Expected (exit code, first cause) | Actual on v1.30.13 | Actual on v1.32.11 | Actual on v1.34.11 |
+| --- | --- | --- | --- | --- |
+| [Healthy Deployment, 2 replicas](docs/e2e/k8s-v1.32.11/healthy.txt) | 0, - | match | match | match |
+| [Readiness probe passes after an 8 second delay](docs/e2e/k8s-v1.32.11/slow-start.txt) | 0, - | match | match | match |
+| [Image tag does not exist](docs/e2e/k8s-v1.32.11/bad-image.txt) | 2, image-pull | match | match | match |
+| [Image tag does not exist, with --fail-fast](docs/e2e/k8s-v1.32.11/bad-image-fail-fast.txt) | 1, image-pull | match | match | match |
+| [Container exits with code 1](docs/e2e/k8s-v1.32.11/crash-loop.txt) | 2, crash-loop | match | match | match |
+| [Container allocates 200 MiB with a 40 MiB limit](docs/e2e/k8s-v1.32.11/oom-killed.txt) | 2, oom-killed | match | match | match |
+| [Environment variable reads a Secret that does not exist](docs/e2e/k8s-v1.32.11/missing-secret.txt) | 2, config-error | match | match | match |
+| [Readiness probe path returns 404](docs/e2e/k8s-v1.32.11/failing-probe.txt) | 2, probe-failing | match | match | match |
+| [Pod requests 1000 CPUs](docs/e2e/k8s-v1.32.11/cpu-too-big.txt) | 2, insufficient-resources | match | match | match |
+| [Every node has a taint the pod does not tolerate](docs/e2e/k8s-v1.32.11/taint.txt) | 2, taints | match | match | match |
+| [Node selector matches no node](docs/e2e/k8s-v1.32.11/node-selector.txt) | 2, affinity | match | match | match |
+| [PersistentVolumeClaim names a storage class that does not exist](docs/e2e/k8s-v1.32.11/unbound-pvc.txt) | 2, pvc-unbound | match | match | match |
+| [ResourceQuota allows 1 pod, Deployment wants 3](docs/e2e/k8s-v1.32.11/quota.txt) | 2, quota-exceeded | match | match | match |
+| [Privileged pod in a namespace that enforces the restricted profile](docs/e2e/k8s-v1.32.11/pod-security.txt) | 2, pod-security | match | match | match |
+| [ValidatingAdmissionPolicy denies every pod in the namespace](docs/e2e/k8s-v1.32.11/admission-policy.txt) | 2, policy-denied | match | match | match |
+| [Job that exits 0](docs/e2e/k8s-v1.32.11/job-success.txt) | 0, - | match | match | match |
+| [Job that exits 1 with backoffLimit 0](docs/e2e/k8s-v1.32.11/job-failure.txt) | 1, job-failed | match | match | match |
+| [StatefulSet, 2 replicas](docs/e2e/k8s-v1.32.11/statefulset.txt) | 0, - | match | match | match |
+| [DaemonSet on every node](docs/e2e/k8s-v1.32.11/daemonset.txt) | 0, - | match | match | match |
+| [cert-manager Certificate that names an Issuer that does not exist](docs/e2e/k8s-v1.32.11/custom-resource.txt) | 2, condition-false | match | match | match |
+| [Healthy Deployment behind a Service, with --endpoints](docs/e2e/k8s-v1.32.11/endpoints-present.txt) | 0, - | match | match | match |
+| [Resource does not exist](docs/e2e/k8s-v1.32.11/not-found.txt) | 3, - | match | match | match |
+| [kubectl is not on the PATH](docs/e2e/k8s-v1.32.11/kubectl-missing.txt) | 3, - | match | match | match |
+<!-- scenarios:end -->
+
+**What the runs found.** The first run matched 22 of 23 scenarios on two versions and 23 of 23 on the third. The mismatch was a race in the test harness: a ValidatingAdmissionPolicy had not taken effect when the Deployment was created. Reading the recorded output also showed a defect that the expected values did not catch. The Pod Security case listed the same cause eleven times, once for every pod name. Both are fixed, and a unit test covers the repeated listing. The second run matched all scenarios on all three versions. Results are one run per version, not repeated runs, so timing varies between runs.
+
+**Not covered yet.**
+- Managed clusters (EKS, GKE, AKS) and clusters with many nodes or thousands of pods.
+- Users who cannot read events or other namespaces. The tool is written to skip what it cannot read, but no real run proves it.
+- The Service endpoint check when pods are Ready and the Service has no ready endpoint. That state is hard to produce on a real cluster. The unit tests cover it with hand-written objects, and the real run only covers the case where endpoints are present.
+- Pods with several containers that fail in different ways, Windows nodes, and Kubernetes versions other than 1.30, 1.32 and 1.34.
+
+To repeat the runs on a disposable cluster, install the package and run `python e2e/run.py --out docs/e2e/mine`. The workflow in `.github/workflows/e2e.yml` does the same for each Kubernetes version.
+
 ## Install
 
 ```
@@ -75,16 +128,15 @@ When several causes apply, the most likely one prints first. Errors that stop po
 
 It does not fix anything. It does not read container logs. It does not use an LLM, so it works offline and gives the same answer for the same cluster state. A Service is matched to a workload by comparing its selector with the pod template labels, so a Service whose selector matches nothing is not reported.
 
-## How it was tested
+## Unit tests
 
-The unit tests run against Kubernetes API objects written by hand in `tests/builders.py`. They follow the real API shapes but they are not recordings from a live cluster. Run them with:
+The unit tests use Kubernetes objects written by hand in `tests/builders.py`. They follow the real API shapes but are not recordings. They run in a second, with no cluster.
 
+```n pip install -e ".[test]"
+ pytest
 ```
-pip install -e ".[test]"
-pytest
-```
 
-`docs/examples-fixtures.txt` shows the program output for three of those fixtures. A run against a real kind cluster is prepared in `e2e/` and is not part of version 0.1.0 results.
+`docs/examples-fixtures.txt` shows the program output for three of those fixtures.
 
 ## Related tools
 
