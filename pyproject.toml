@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kwait"
+dynamic = ["version"]
+description = "Wait until a Kubernetes resource is ready, and say why when it is not."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+authors = [{ name = "Avneet Bansal" }]
+keywords = ["kubernetes", "kubectl", "rollout", "readiness", "devops"]
+classifiers = [
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Environment :: Console",
+  "Topic :: System :: Systems Administration",
+]
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+kwait = "kwait.cli:run"
+
+[project.urls]
+Homepage = "https://github.com/avneetbansal-aws/kwait"
+
+[tool.setuptools.dynamic]
+version = { attr = "kwait.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["tests"]
+testpaths = ["tests"]
