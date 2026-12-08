@@ -84,7 +84,7 @@ SCENARIOS = [
     dict(id="taint", title="Every node has a taint the pod does not tolerate", kind="scheduling",
          pre=["kubectl taint nodes --all kwait-test=true:NoSchedule --overwrite"],
          post=["kubectl taint nodes --all kwait-test-"],
-         manifest=deployment("web"), resource="deployment/web", timeout=45, expect_exit=2, expect_cause="taints"),
+         manifest=deployment("web"), resource="deployment/web", timeout=45, expect_exit=2, expect_cause="taints", disruptive=True),
     dict(id="node-selector", title="Node selector matches no node", kind="scheduling",
          manifest=deployment("web", extra_pod="""      nodeSelector: {disktype: ssd}
 """), resource="deployment/web", timeout=45, expect_exit=2, expect_cause="affinity"),
@@ -136,7 +136,29 @@ spec:
     namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: "{ns}"}}
 """, manifest_late=deployment("web"), post=["kubectl delete validatingadmissionpolicybinding,validatingadmissionpolicy kwait-deny-{ns} --ignore-not-found"],
          resource="deployment/web", timeout=60, expect_exit=2, expect_cause="policy-denied", settle=15),
-    dict(id="job-success", title="Job that exits 0", kind="workload", manifest=job("task", "echo ok"),
+    dict(id="bad-rollout", title="Healthy Deployment, then an update to an image that does not exist", kind="pod",
+         manifest=deployment("web", replicas=2), settle=30,
+         manifest_late=deployment("web", replicas=2, image="nginx:does-not-exist"),
+         resource="deployment/web", timeout=60, expect_exit=2, expect_cause="image-pull"),
+    dict(id="init-crash", title="Init container exits with code 1", kind="pod",
+         manifest=deployment("web", extra_pod="""      initContainers:
+      - {name: setup, image: "busybox:1.36", command: ["sh", "-c", "echo init failed; exit 1"]}
+"""), resource="deployment/web", timeout=90, expect_exit=2, expect_cause="crash-loop"),
+    dict(id="two-faults", title="Two containers: one cannot pull its image, the other crashes", kind="pod",
+         manifest=deployment("web", image="busybox:1.36", command="""        command: ["sh", "-c", "exit 1"]
+""", extra_container="""      - name: sidecar
+        image: nginx:does-not-exist
+"""), resource="deployment/web", timeout=90, expect_exit=2, expect_cause="image-pull", expect_also=["crash-loop"]),
+    dict(id="rbac-no-events", title="Read-only identity that cannot read events, bad image", kind="rbac",
+         manifest=deployment("web", image="nginx:does-not-exist"),
+         rbac_rules=[{"apiGroups": ["apps"], "resources": ["deployments", "replicasets"], "verbs": ["get", "list"]},
+                     {"apiGroups": [""], "resources": ["pods", "services"], "verbs": ["get", "list"]},
+                     {"apiGroups": ["discovery.k8s.io"], "resources": ["endpointslices"], "verbs": ["get", "list"]}],
+         resource="deployment/web", timeout=45, expect_exit=2, expect_cause="image-pull"),
+    dict(id="rbac-no-pods", title="Read-only identity that cannot read pods, bad image", kind="rbac",
+         manifest=deployment("web", image="nginx:does-not-exist"),
+         rbac_rules=[{"apiGroups": ["apps"], "resources": ["deployments"], "verbs": ["get"]}],
+         resource="deployment/web", timeout=30, expect_exit=2, expect_cause=None),    dict(id="job-success", title="Job that exits 0", kind="workload", manifest=job("task", "echo ok"),
          resource="job/task", timeout=90, expect_exit=0, expect_cause=None),
     dict(id="job-failure", title="Job that exits 1 with backoffLimit 0", kind="workload",
          manifest=job("task", "echo bad; exit 1"), resource="job/task", timeout=90, expect_exit=1, expect_cause="job-failed"),

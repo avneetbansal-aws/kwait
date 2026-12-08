@@ -11,6 +11,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -29,6 +30,29 @@ def kubectl_versions():
         return {"client": data["clientVersion"]["gitVersion"], "server": data["serverVersion"]["gitVersion"]}
     except Exception:
         return {"client": "unknown", "server": "unknown"}
+
+
+def limited_kubeconfig(ns, rules):
+    """Create a ServiceAccount that can only do `rules` in `ns` and return the path of a kubeconfig that uses it."""
+    objs = [
+        {"apiVersion": "v1", "kind": "ServiceAccount", "metadata": {"name": "viewer", "namespace": ns}},
+        {"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "Role", "metadata": {"name": "viewer", "namespace": ns}, "rules": rules},
+        {"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "RoleBinding", "metadata": {"name": "viewer", "namespace": ns},
+         "roleRef": {"apiGroup": "rbac.authorization.k8s.io", "kind": "Role", "name": "viewer"},
+         "subjects": [{"kind": "ServiceAccount", "name": "viewer", "namespace": ns}]},
+    ]
+    sh(f"kubectl -n {ns} apply -f -", input_text=json.dumps({"apiVersion": "v1", "kind": "List", "items": objs}))
+    token = sh(f"kubectl -n {ns} create token viewer --duration=30m").stdout.strip()
+    cfg = json.loads(sh("kubectl config view --raw --minify -o json").stdout)
+    cluster = cfg["clusters"][0]["cluster"]
+    conf = {"apiVersion": "v1", "kind": "Config", "current-context": "limited",
+            "clusters": [{"name": "c", "cluster": cluster}], "users": [{"name": "u", "user": {"token": token}}],
+            "contexts": [{"name": "limited", "context": {"cluster": "c", "user": "u"}}]}
+    handle, path = tempfile.mkstemp(suffix=".kubeconfig")
+    with os.fdopen(handle, "w") as f:
+        json.dump(conf, f)
+    time.sleep(3)
+    return path
 
 
 def crd_present(name):
@@ -57,6 +81,8 @@ def run_scenario(sc, out_dir):
                     return {"error": "apply failed: " + late.stderr.strip()}
         env = dict(os.environ)
         env.update(sc.get("env", {}))
+        if sc.get("rbac_rules"):
+            env["KUBECONFIG"] = limited_kubeconfig(ns, sc["rbac_rules"])
         cmd = [sys.executable, "-m", "kwait", sc["resource"], "-n", ns, "--json", "--timeout", str(sc["timeout"]),
                "--interval", "2", "--stall", "10", *sc.get("args", [])]
         started = time.time()
@@ -79,6 +105,9 @@ def judge(sc, res):
     causes = res["data"].get("causes") or []
     top = causes[0]["code"] if causes else None
     ok = res["exit"] == sc["expect_exit"] and top == sc["expect_cause"]
+    codes = [c["code"] for c in causes]
+    if any(code not in codes for code in sc.get("expect_also", [])):
+        ok = False
     return ok, ""
 
 
@@ -86,6 +115,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--only", default="")
+    ap.add_argument("--allow-disruptive", action="store_true", help="also run scenarios that change cluster-wide state, such as tainting every node")
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -95,6 +125,11 @@ def main():
     rows = []
     for sc in SCENARIOS:
         if only and sc["id"] not in only:
+            continue
+        if sc.get("disruptive") and not args.allow_disruptive:
+            rows.append({"id": sc["id"], "title": sc["title"], "kind": sc["kind"], "status": "skipped",
+                         "expected": {"exit": sc["expect_exit"], "cause": sc["expect_cause"]}, "note": "disruptive, needs --allow-disruptive"})
+            print(f"SKIP {sc['id']} (disruptive)", flush=True)
             continue
         if sc.get("requires_crd") and not crd_present(sc["requires_crd"]):
             rows.append({"id": sc["id"], "title": sc["title"], "kind": sc["kind"], "status": "skipped",

@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use kwait in research or documentation, please cite it as below."
+title: "kwait: wait until a Kubernetes resource is ready, and explain why when it is not"
+type: software
+authors:
+  - family-names: Bansal
+    given-names: Avneet
+license: MIT
+repository-code: "https://github.com/avneetbansal-aws/kwait"
+version: "0.1.1"
+date-released: "2026-12-08"
+keywords:
+  - kubernetes
+  - kubectl
+  - rollout
+  - readiness
+  - diagnosis
+  - devops
