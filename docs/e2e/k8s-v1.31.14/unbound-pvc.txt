@@ -1,0 +1,31 @@
+# PersistentVolumeClaim names a storage class that does not exist
+# expected: exit 2, first cause pvc-unbound
+# actual:   exit 2, first cause pvc-unbound
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/1 available, 1 updated
+No change for 10s. Most likely cause: A PersistentVolumeClaim is not bound [1 pod]
+  Evidence: PersistentVolumeClaim data is Pending (storage class: does-not-exist). 0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-unbound-pvc",
+  "summary": "0/1 available, 1 updated",
+  "elapsed_seconds": 45.4,
+  "causes": [
+    {
+      "code": "pvc-unbound",
+      "title": "A PersistentVolumeClaim is not bound",
+      "evidence": "PersistentVolumeClaim data is Pending (storage class: does-not-exist). 0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
+      "pods": [
+        "web-59c57ff98-pbpxf"
+      ]
+    }
+  ]
+}
+
+

@@ -29,45 +29,49 @@ kubectl apply -f deploy.yaml
 kwait deployment/web -n shop --timeout 300 --fail-fast || exit 1
 ```
 
-**How it was tested.** Every scenario below was run on real kind clusters in GitHub Actions, on three Kubernetes versions. The expected exit code and the expected first cause were written before the run, in `e2e/scenarios.py`. The Actual columns are the recorded results. Each scenario name links to the full recorded output (progress lines, explanation and JSON) for Kubernetes 1.32. Output for the other versions is in `docs/e2e/`.
+**How it was tested.** Every scenario below was run on real kind clusters in GitHub Actions, on six Kubernetes versions (1.30 to 1.35). The expected exit code and the expected first cause were written before the run, in `e2e/scenarios.py`. The Actual columns are the recorded results. Each scenario name links to the full recorded output (progress lines, explanation and JSON) for Kubernetes 1.33. Output for the other versions is in `docs/e2e/`.
 
 <!-- scenarios:start -->
-Scenarios that matched the expected result: 23 of 23 on v1.30.13, 23 of 23 on v1.32.11, 23 of 23 on v1.34.11. kubectl client v1.35.0.
+Scenarios that matched the expected result: 28 of 28 on v1.30.13, 28 of 28 on v1.31.14, 28 of 28 on v1.32.11, 28 of 28 on v1.33.12, 28 of 28 on v1.34.11, 28 of 28 on v1.35.8. kubectl client v1.35.0.
 
-| Scenario | Expected (exit code, first cause) | Actual on v1.30.13 | Actual on v1.32.11 | Actual on v1.34.11 |
-| --- | --- | --- | --- | --- |
-| [Healthy Deployment, 2 replicas](docs/e2e/k8s-v1.32.11/healthy.txt) | 0, - | match | match | match |
-| [Readiness probe passes after an 8 second delay](docs/e2e/k8s-v1.32.11/slow-start.txt) | 0, - | match | match | match |
-| [Image tag does not exist](docs/e2e/k8s-v1.32.11/bad-image.txt) | 2, image-pull | match | match | match |
-| [Image tag does not exist, with --fail-fast](docs/e2e/k8s-v1.32.11/bad-image-fail-fast.txt) | 1, image-pull | match | match | match |
-| [Container exits with code 1](docs/e2e/k8s-v1.32.11/crash-loop.txt) | 2, crash-loop | match | match | match |
-| [Container allocates 200 MiB with a 40 MiB limit](docs/e2e/k8s-v1.32.11/oom-killed.txt) | 2, oom-killed | match | match | match |
-| [Environment variable reads a Secret that does not exist](docs/e2e/k8s-v1.32.11/missing-secret.txt) | 2, config-error | match | match | match |
-| [Readiness probe path returns 404](docs/e2e/k8s-v1.32.11/failing-probe.txt) | 2, probe-failing | match | match | match |
-| [Pod requests 1000 CPUs](docs/e2e/k8s-v1.32.11/cpu-too-big.txt) | 2, insufficient-resources | match | match | match |
-| [Every node has a taint the pod does not tolerate](docs/e2e/k8s-v1.32.11/taint.txt) | 2, taints | match | match | match |
-| [Node selector matches no node](docs/e2e/k8s-v1.32.11/node-selector.txt) | 2, affinity | match | match | match |
-| [PersistentVolumeClaim names a storage class that does not exist](docs/e2e/k8s-v1.32.11/unbound-pvc.txt) | 2, pvc-unbound | match | match | match |
-| [ResourceQuota allows 1 pod, Deployment wants 3](docs/e2e/k8s-v1.32.11/quota.txt) | 2, quota-exceeded | match | match | match |
-| [Privileged pod in a namespace that enforces the restricted profile](docs/e2e/k8s-v1.32.11/pod-security.txt) | 2, pod-security | match | match | match |
-| [ValidatingAdmissionPolicy denies every pod in the namespace](docs/e2e/k8s-v1.32.11/admission-policy.txt) | 2, policy-denied | match | match | match |
-| [Job that exits 0](docs/e2e/k8s-v1.32.11/job-success.txt) | 0, - | match | match | match |
-| [Job that exits 1 with backoffLimit 0](docs/e2e/k8s-v1.32.11/job-failure.txt) | 1, job-failed | match | match | match |
-| [StatefulSet, 2 replicas](docs/e2e/k8s-v1.32.11/statefulset.txt) | 0, - | match | match | match |
-| [DaemonSet on every node](docs/e2e/k8s-v1.32.11/daemonset.txt) | 0, - | match | match | match |
-| [cert-manager Certificate that names an Issuer that does not exist](docs/e2e/k8s-v1.32.11/custom-resource.txt) | 2, condition-false | match | match | match |
-| [Healthy Deployment behind a Service, with --endpoints](docs/e2e/k8s-v1.32.11/endpoints-present.txt) | 0, - | match | match | match |
-| [Resource does not exist](docs/e2e/k8s-v1.32.11/not-found.txt) | 3, - | match | match | match |
-| [kubectl is not on the PATH](docs/e2e/k8s-v1.32.11/kubectl-missing.txt) | 3, - | match | match | match |
+| Scenario | Expected (exit code, first cause) | Actual on v1.30.13 | Actual on v1.31.14 | Actual on v1.32.11 | Actual on v1.33.12 | Actual on v1.34.11 | Actual on v1.35.8 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [Healthy Deployment, 2 replicas](docs/e2e/k8s-v1.33.12/healthy.txt) | 0, - | match | match | match | match | match | match |
+| [Readiness probe passes after an 8 second delay](docs/e2e/k8s-v1.33.12/slow-start.txt) | 0, - | match | match | match | match | match | match |
+| [Image tag does not exist](docs/e2e/k8s-v1.33.12/bad-image.txt) | 2, image-pull | match | match | match | match | match | match |
+| [Image tag does not exist, with --fail-fast](docs/e2e/k8s-v1.33.12/bad-image-fail-fast.txt) | 1, image-pull | match | match | match | match | match | match |
+| [Container exits with code 1](docs/e2e/k8s-v1.33.12/crash-loop.txt) | 2, crash-loop | match | match | match | match | match | match |
+| [Container allocates 200 MiB with a 40 MiB limit](docs/e2e/k8s-v1.33.12/oom-killed.txt) | 2, oom-killed | match | match | match | match | match | match |
+| [Environment variable reads a Secret that does not exist](docs/e2e/k8s-v1.33.12/missing-secret.txt) | 2, config-error | match | match | match | match | match | match |
+| [Readiness probe path returns 404](docs/e2e/k8s-v1.33.12/failing-probe.txt) | 2, probe-failing | match | match | match | match | match | match |
+| [Pod requests 1000 CPUs](docs/e2e/k8s-v1.33.12/cpu-too-big.txt) | 2, insufficient-resources | match | match | match | match | match | match |
+| [Every node has a taint the pod does not tolerate](docs/e2e/k8s-v1.33.12/taint.txt) | 2, taints | match | match | match | match | match | match |
+| [Node selector matches no node](docs/e2e/k8s-v1.33.12/node-selector.txt) | 2, affinity | match | match | match | match | match | match |
+| [PersistentVolumeClaim names a storage class that does not exist](docs/e2e/k8s-v1.33.12/unbound-pvc.txt) | 2, pvc-unbound | match | match | match | match | match | match |
+| [ResourceQuota allows 1 pod, Deployment wants 3](docs/e2e/k8s-v1.33.12/quota.txt) | 2, quota-exceeded | match | match | match | match | match | match |
+| [Privileged pod in a namespace that enforces the restricted profile](docs/e2e/k8s-v1.33.12/pod-security.txt) | 2, pod-security | match | match | match | match | match | match |
+| [ValidatingAdmissionPolicy denies every pod in the namespace](docs/e2e/k8s-v1.33.12/admission-policy.txt) | 2, policy-denied | match | match | match | match | match | match |
+| [Healthy Deployment, then an update to an image that does not exist](docs/e2e/k8s-v1.33.12/bad-rollout.txt) | 2, image-pull | match | match | match | match | match | match |
+| [Init container exits with code 1](docs/e2e/k8s-v1.33.12/init-crash.txt) | 2, crash-loop | match | match | match | match | match | match |
+| [Two containers: one cannot pull its image, the other crashes](docs/e2e/k8s-v1.33.12/two-faults.txt) | 2, image-pull | match | match | match | match | match | match |
+| [Read-only identity that cannot read events, bad image](docs/e2e/k8s-v1.33.12/rbac-no-events.txt) | 2, image-pull | match | match | match | match | match | match |
+| [Read-only identity that cannot read pods, bad image](docs/e2e/k8s-v1.33.12/rbac-no-pods.txt) | 2, - | match | match | match | match | match | match |
+| [Job that exits 0](docs/e2e/k8s-v1.33.12/job-success.txt) | 0, - | match | match | match | match | match | match |
+| [Job that exits 1 with backoffLimit 0](docs/e2e/k8s-v1.33.12/job-failure.txt) | 1, job-failed | match | match | match | match | match | match |
+| [StatefulSet, 2 replicas](docs/e2e/k8s-v1.33.12/statefulset.txt) | 0, - | match | match | match | match | match | match |
+| [DaemonSet on every node](docs/e2e/k8s-v1.33.12/daemonset.txt) | 0, - | match | match | match | match | match | match |
+| [cert-manager Certificate that names an Issuer that does not exist](docs/e2e/k8s-v1.33.12/custom-resource.txt) | 2, condition-false | match | match | match | match | match | match |
+| [Healthy Deployment behind a Service, with --endpoints](docs/e2e/k8s-v1.33.12/endpoints-present.txt) | 0, - | match | match | match | match | match | match |
+| [Resource does not exist](docs/e2e/k8s-v1.33.12/not-found.txt) | 3, - | match | match | match | match | match | match |
+| [kubectl is not on the PATH](docs/e2e/k8s-v1.33.12/kubectl-missing.txt) | 3, - | match | match | match | match | match | match |
 <!-- scenarios:end -->
 
-**What the runs found.** The first run matched 22 of 23 scenarios on two versions and 23 of 23 on the third. The mismatch was a race in the test harness: a ValidatingAdmissionPolicy had not taken effect when the Deployment was created. Reading the recorded output also showed a defect that the expected values did not catch. The Pod Security case listed the same cause eleven times, once for every pod name. Both are fixed, and a unit test covers the repeated listing. The second run matched all scenarios on all three versions. Results are one run per version, not repeated runs, so timing varies between runs.
+**What the runs found.** The first run of 23 scenarios matched 22 on two versions and 23 on the third. The mismatch was a race in the test harness: a ValidatingAdmissionPolicy had not taken effect when the Deployment was created. Reading the recorded output also showed a defect that the expected values did not catch. The Pod Security case listed the same cause eleven times, once for every pod name. Both are fixed, and a unit test covers the repeated listing. After five scenarios were added (rollout to a bad image, failing init container, two faults in one pod, two limited-permission identities) and the matrix grew to six versions, one scenario failed on Kubernetes 1.33: the out-of-memory case was reported as a plain crash, because the pod's last state said "Error" with exit code 137 instead of "OOMKilled". The tool now reports exit code 137 with a memory limit as a likely out-of-memory kill. The final run matched all 28 scenarios on all six versions. Each version has one run, not repeated runs, so timing and rare races are not measured.
 
 **Not covered yet.**
 - Managed clusters (EKS, GKE, AKS) and clusters with many nodes or thousands of pods.
-- Users who cannot read events or other namespaces. The tool is written to skip what it cannot read, but no real run proves it.
 - The Service endpoint check when pods are Ready and the Service has no ready endpoint. That state is hard to produce on a real cluster. The unit tests cover it with hand-written objects, and the real run only covers the case where endpoints are present.
-- Pods with several containers that fail in different ways, Windows nodes, and Kubernetes versions other than 1.30, 1.32 and 1.34.
+- Windows nodes, and Kubernetes versions other than 1.30 to 1.35.
 
 To repeat the runs on a disposable cluster, install the package and run `python e2e/run.py --out docs/e2e/mine`. The workflow in `.github/workflows/e2e.yml` does the same for each Kubernetes version.
 

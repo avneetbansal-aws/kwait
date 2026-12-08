@@ -15,14 +15,14 @@ No change for 10s. Most likely cause: The node selector or affinity matches no a
   "name": "web",
   "namespace": "kw-node-selector",
   "summary": "0/1 available, 1 updated",
-  "elapsed_seconds": 47.0,
+  "elapsed_seconds": 45.3,
   "causes": [
     {
       "code": "affinity",
       "title": "The node selector or affinity matches no available node",
       "evidence": "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector",
       "pods": [
-        "web-789ffc5b77-n2bpc"
+        "web-789ffc5b77-5rjrp"
       ]
     }
   ]

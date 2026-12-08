@@ -1,0 +1,19 @@
+# Resource does not exist
+# expected: exit 3, first cause None
+# actual:   exit 3, first cause None
+
+## progress and explanations (stderr)
+
+## result (stdout)
+{
+  "outcome": "error",
+  "exit_code": 3,
+  "kind": "",
+  "name": "",
+  "namespace": "kw-not-found",
+  "summary": "Error from server (NotFound): namespaces \"kw-not-found\" not found",
+  "elapsed_seconds": 0.0,
+  "causes": []
+}
+
+

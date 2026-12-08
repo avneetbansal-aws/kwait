@@ -1,0 +1,21 @@
+# Read-only identity that cannot read pods, bad image
+# expected: exit 2, first cause None
+# actual:   exit 2, first cause None
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/1 available, 1 updated
+No change for 10s. No known cause found. Run kubectl describe on the resource and its pods for more detail.
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-rbac-no-pods",
+  "summary": "0/1 available, 1 updated",
+  "elapsed_seconds": 30.9,
+  "causes": []
+}
+
+
