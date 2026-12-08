@@ -275,3 +275,15 @@ def test_same_create_failure_for_many_pods_is_reported_once():
     causes = top(Cluster(deployment(), rs=[replicaset()], events=ev), deployment(available=0))
     assert [c.code for c in causes] == ['pod-security']
     assert not causes[0].evidence.startswith('Error creating')
+
+
+def test_exit_137_with_memory_limit_is_reported_as_likely_oom():
+    pods = [waiting_pod('web-abc-1', 'CrashLoopBackOff', last={'reason': 'Error', 'exitCode': 137}, restarts=3)]
+    pods[0]['spec']['containers'][0]['resources'] = {'limits': {'memory': '40Mi'}}
+    c = top(Cluster(deployment(), pods=pods), deployment(available=0))[0]
+    assert c.code == 'oom-killed' and 'SIGKILL' in c.title and '40Mi' in c.evidence
+
+
+def test_exit_137_without_memory_limit_stays_a_crash_loop():
+    pods = [waiting_pod('web-abc-1', 'CrashLoopBackOff', last={'reason': 'Error', 'exitCode': 137}, restarts=3)]
+    assert top(Cluster(deployment(), pods=pods), deployment(available=0))[0].code == 'crash-loop'

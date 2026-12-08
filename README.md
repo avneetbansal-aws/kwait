@@ -1,5 +1,7 @@
 # kwait
 
+[![test](https://github.com/avneetbansal-aws/kwait/actions/workflows/test.yml/badge.svg)](https://github.com/avneetbansal-aws/kwait/actions/workflows/test.yml) [![e2e](https://github.com/avneetbansal-aws/kwait/actions/workflows/e2e.yml/badge.svg)](https://github.com/avneetbansal-aws/kwait/actions/workflows/e2e.yml)
+
 `kwait` waits until a Kubernetes resource is ready. When it is not ready, it says why in plain words.
 
 ```

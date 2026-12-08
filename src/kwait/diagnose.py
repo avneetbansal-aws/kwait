@@ -142,6 +142,9 @@ def _container_causes(pod: dict, events: list) -> list:
             if term.get("reason") == "OOMKilled":
                 limit = ((specs.get(cname) or {}).get("resources") or {}).get("limits", {}).get("memory", "not set")
                 causes.append(Cause("oom-killed", "The container ran out of memory and was killed", f'container "{cname}" was OOMKilled (exit code {term.get("exitCode", "?")}, memory limit {limit}, restarts {cs.get("restartCount", 0)})', [name]))
+            elif term.get("exitCode") == 137 and ((specs.get(cname) or {}).get("resources") or {}).get("limits", {}).get("memory"):
+                limit = specs[cname]["resources"]["limits"]["memory"]
+                causes.append(Cause("oom-killed", "The container was killed with SIGKILL and most likely ran out of memory", f'container "{cname}" exited with code 137 (reason: {term.get("reason", "unknown")}) and has a memory limit of {limit}, restarts {cs.get("restartCount", 0)}', [name]))
             else:
                 causes.append(Cause("crash-loop", "The container keeps crashing", f'container "{cname}" last exit: {term.get("reason", "unknown")} (exit code {term.get("exitCode", "?")}), restarts {cs.get("restartCount", 0)}', [name]))
     if causes:
