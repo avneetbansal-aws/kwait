@@ -108,6 +108,23 @@ The progress line is printed again only when the state changes. If nothing chang
 | `--fail-fast` | Stop at once when the cause will not clear by itself (image pull, configuration error, quota, webhook denial, out of memory). |
 | `--json` | Print one JSON result on stdout. Progress goes to stderr. |
 
+## Waiting for a real completion (LLM servers)
+
+A Pod of an LLM server can be Ready long before the server can answer. The usual probes check that the process runs or that `/v1/models` answers. Neither proves that a completion works. Public reports describe the gap: the vLLM `/health` route answers 200 once the API server is up, before the model is ready ([vllm-project/vllm#6073](https://github.com/vllm-project/vllm/issues/6073)), and keeps answering 200 after a GPU fault that makes inference impossible ([vllm-project/vllm#36960](https://github.com/vllm-project/vllm/issues/36960)). The llm-d documentation says the same and recommends `/v1/models` for probes ([llm-d readiness probes](https://llm-d.ai/docs/0.8/operations/readiness-probes)).
+
+`kwait` can wait one step further. When the resource is ready, it sends a tiny request to the OpenAI-compatible API and succeeds only when a non-empty completion comes back.
+
+```
+kwait deployment/llm -n serving --llm-service svc/llm:8000
+kwait deployment/llm -n serving --llm-url https://llm.example.com --api-key-env LLM_API_KEY
+```
+
+The check has three rungs, and each needs the one below it: the server answers HTTP, `GET /v1/models` lists a model, and `POST /v1/chat/completions` returns text. When a rung fails, the output names it and gives the likely cause with the evidence: the server is up but still loading (HTTP 503), the model is not listed or not pulled (with the list of models that are there), the API key is wrong, the first completion is very slow (for example while kernels compile or caches warm up), the answer is empty, or the server returns an error with its own message. The result also records when Kubernetes reported ready and when the first completion succeeded, so the gap is measured.
+
+`--llm-service svc/NAME:PORT` opens a local tunnel with `kubectl port-forward`, so it works without an ingress. `--llm-url` uses an address you already have. The API key is read from the environment variable named by `--api-key-env` and is never printed. Other options are `--llm-model`, `--llm-api completions` and `--llm-timeout`.
+
+What was tested: a simulated server (Python standard library, on kind) whose Pod is Ready at once while completions fail for 45 seconds, and variants that never complete, list no model, or need an API key. In those runs the gap between Kubernetes ready and the first completion was about 44 seconds, and the failures were explained correctly. A real Ollama server serving a small model on CPU also passed, but its first completion came about 2 seconds after the Pod became Ready, so that run did not show a gap. No GPU server (vLLM or similar) has been tested yet. See the scenario table below for the recorded results.
+
 ## Exit codes
 
 | Code | Meaning |

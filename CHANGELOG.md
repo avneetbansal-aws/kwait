@@ -2,6 +2,12 @@
 
 All notable changes are listed here. The format follows Keep a Changelog and the project uses Semantic Versioning. Before 1.0, explanation wording and JSON fields may change in a minor version. Exit codes 0 to 3 are the stable interface.
 
+## Unreleased
+
+### Added
+- LLM readiness: `--llm-url` or `--llm-service` make kwait wait for a real completion from an OpenAI-compatible server after the resource is ready, with a three-rung check, causes for each failure and a measured gap. Options `--llm-model`, `--llm-api`, `--llm-timeout` and `--api-key-env`.
+- Seven scenarios for it, six on a simulated server and one on a real Ollama server.
+
 ## 0.1.1 - 2026-12-08
 
 ### Added
