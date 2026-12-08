@@ -3,7 +3,8 @@
 # actual:   exit 2, first cause condition-false
 
 ## progress and explanations (stderr)
-[0s] certificate/site: Ready=False (DoesNotExist)
+[0s] certificate/site: no Ready or Available condition reported
+[2s] certificate/site: Ready=False (DoesNotExist)
 No change for 10s. Most likely cause: The Ready condition is False (DoesNotExist)
   Evidence: Issuing certificate as Secret does not exist
 
@@ -15,7 +16,7 @@ No change for 10s. Most likely cause: The Ready condition is False (DoesNotExist
   "name": "site",
   "namespace": "kw-custom-resource",
   "summary": "Ready=False (DoesNotExist)",
-  "elapsed_seconds": 45.2,
+  "elapsed_seconds": 45.1,
   "causes": [
     {
       "code": "condition-false",
