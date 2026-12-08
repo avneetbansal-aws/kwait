@@ -13,7 +13,7 @@ from .status import ENDPOINT_KINDS, FAILED, PROGRESSING, READY, evaluate
 EXIT_READY, EXIT_FAILED, EXIT_TIMEOUT, EXIT_ERROR = 0, 1, 2, 3
 
 # Causes that will not fix themselves. Used only with --fail-fast.
-TERMINAL_CODES = {"image-pull", "config-error", "quota-exceeded", "webhook-denied", "pod-security", "oom-killed"}
+TERMINAL_CODES = {"image-pull", "config-error", "quota-exceeded", "webhook-denied", "policy-denied", "pod-security", "oom-killed"}
 
 
 @dataclass

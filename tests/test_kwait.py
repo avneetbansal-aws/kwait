@@ -260,3 +260,10 @@ def test_cli_text_failure_output(capsys):
 
 def test_cli_rejects_three_positional_arguments(capsys):
     assert cli.main(["a", "b", "c"], kube=Cluster(deployment()).kube()) == 3
+
+
+def test_validating_admission_policy_denial():
+    msg = "Error creating: pods \"web-abc\" is forbidden: ValidatingAdmissionPolicy 'deny' with binding 'deny' denied request: pods are not allowed"
+    ev = [event("web-abc", "FailedCreate", msg, kind="ReplicaSet")]
+    c = top(Cluster(deployment(), rs=[replicaset()], events=ev), deployment(available=0))[0]
+    assert c.code == "policy-denied" and "not allowed" in c.evidence

@@ -1,0 +1,129 @@
+"""Run every scenario against the cluster in the current kubectl context and record real results.
+
+Usage: python e2e/run.py --out docs/e2e/k8s-v1.32 [--only id1,id2]
+Needs kubectl and a disposable cluster. Each scenario uses its own namespace and cleans up.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+from scenarios import SCENARIOS  # noqa: E402
+
+
+def sh(cmd, input_text=None, env=None):
+    return subprocess.run(cmd, shell=isinstance(cmd, str), input=input_text, capture_output=True, text=True, env=env)
+
+
+def kubectl_versions():
+    out = sh("kubectl version -o json").stdout
+    try:
+        data = json.loads(out)
+        return {"client": data["clientVersion"]["gitVersion"], "server": data["serverVersion"]["gitVersion"]}
+    except Exception:
+        return {"client": "unknown", "server": "unknown"}
+
+
+def crd_present(name):
+    return sh(f"kubectl get crd {name}").returncode == 0
+
+
+def run_scenario(sc, out_dir):
+    ns = "kw-" + sc["id"]
+    steps = []
+    try:
+        if sc["manifest"]:
+            sh(f"kubectl create namespace {ns}")
+            for _ in range(20):
+                if sh(f"kubectl -n {ns} get serviceaccount default").returncode == 0:
+                    break
+                time.sleep(1)
+            for cmd in sc.get("pre", []):
+                steps.append(sh(cmd.replace("{ns}", ns)))
+            applied = sh(f"kubectl -n {ns} apply -f -", input_text=sc["manifest"].replace("{ns}", ns))
+            if applied.returncode != 0:
+                return {"error": "apply failed: " + applied.stderr.strip()}
+            time.sleep(sc.get("settle", 0))
+        env = dict(os.environ)
+        env.update(sc.get("env", {}))
+        cmd = [sys.executable, "-m", "kwait", sc["resource"], "-n", ns, "--json", "--timeout", str(sc["timeout"]),
+               "--interval", "2", "--stall", "10", *sc.get("args", [])]
+        started = time.time()
+        proc = subprocess.run(cmd, capture_output=True, text=True, env=env)
+        wall = time.time() - started
+        try:
+            data = json.loads(proc.stdout)
+        except ValueError:
+            data = {}
+        return {"exit": proc.returncode, "wall_seconds": round(wall, 1), "stdout": proc.stdout, "stderr": proc.stderr, "data": data}
+    finally:
+        for cmd in sc.get("post", []):
+            sh(cmd.replace("{ns}", ns))
+        sh(f"kubectl delete namespace {ns} --wait=false --ignore-not-found")
+
+
+def judge(sc, res):
+    if "error" in res:
+        return False, res["error"]
+    causes = res["data"].get("causes") or []
+    top = causes[0]["code"] if causes else None
+    ok = res["exit"] == sc["expect_exit"] and top == sc["expect_cause"]
+    return ok, ""
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--only", default="")
+    args = ap.parse_args()
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    only = set(filter(None, args.only.split(",")))
+    versions = kubectl_versions()
+    print(f"kubectl {versions['client']}, cluster {versions['server']}", flush=True)
+    rows = []
+    for sc in SCENARIOS:
+        if only and sc["id"] not in only:
+            continue
+        if sc.get("requires_crd") and not crd_present(sc["requires_crd"]):
+            rows.append({"id": sc["id"], "title": sc["title"], "kind": sc["kind"], "status": "skipped",
+                         "expected": {"exit": sc["expect_exit"], "cause": sc["expect_cause"]}, "note": f"CRD {sc['requires_crd']} not installed"})
+            print(f"SKIP {sc['id']}", flush=True)
+            continue
+        res = run_scenario(sc, out)
+        ok, err = judge(sc, res)
+        causes = (res.get("data") or {}).get("causes") or []
+        row = {
+            "id": sc["id"], "title": sc["title"], "kind": sc["kind"],
+            "expected": {"exit": sc["expect_exit"], "cause": sc["expect_cause"]},
+            "actual": {"exit": res.get("exit"), "outcome": (res.get("data") or {}).get("outcome"),
+                       "cause": causes[0]["code"] if causes else None,
+                       "cause_title": causes[0]["title"] if causes else None,
+                       "evidence": causes[0]["evidence"] if causes else None,
+                       "summary": (res.get("data") or {}).get("summary"),
+                       "elapsed_seconds": (res.get("data") or {}).get("elapsed_seconds"),
+                       "all_causes": [c["code"] for c in causes]},
+            "status": "match" if ok else "mismatch", "note": err,
+        }
+        rows.append(row)
+        (out / f"{sc['id']}.txt").write_text(
+            f"# {sc['title']}\n# expected: exit {sc['expect_exit']}, first cause {sc['expect_cause']}\n"
+            f"# actual:   exit {res.get('exit')}, first cause {row['actual']['cause']}\n\n"
+            f"## progress and explanations (stderr)\n{res.get('stderr', '')}\n## result (stdout)\n{res.get('stdout', '')}\n{err}\n",
+            encoding="utf-8")
+        print(f"{row['status'].upper():9} {sc['id']}: exit {row['actual']['exit']} cause {row['actual']['cause']}", flush=True)
+    (out / "results.json").write_text(json.dumps({"versions": versions, "scenarios": rows}, indent=2), encoding="utf-8")
+    bad = [r for r in rows if r["status"] == "mismatch"]
+    print(f"{len(rows) - len(bad)} of {len(rows)} scenarios matched the expected result", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

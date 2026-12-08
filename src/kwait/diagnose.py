@@ -13,6 +13,7 @@ from .status import ENDPOINT_KINDS, WORKLOAD_KINDS, condition
 RANK = {
     "quota-exceeded": 10,
     "webhook-denied": 11,
+    "policy-denied": 11,
     "pod-security": 12,
     "create-failed": 14,
     "job-failed": 15,
@@ -195,6 +196,8 @@ def _create_failure_causes(owner: dict, replicasets: list, events: list) -> list
         low = msg.lower()
         if "exceeded quota" in low:
             causes.append(Cause("quota-exceeded", "A ResourceQuota blocks creating pods", _clip(msg)))
+        elif "validatingadmissionpolicy" in low:
+            causes.append(Cause("policy-denied", "An admission policy denied creating pods", _clip(msg)))
         elif "admission webhook" in low:
             causes.append(Cause("webhook-denied", "An admission webhook denied creating pods", _clip(msg)))
         elif "violates podsecurity" in low:
