@@ -18,7 +18,10 @@ def cell_actual(row):
         return "skipped"
     act = row["actual"]
     text = f"{act['exit']}, {act['cause'] or '-'}"
-    return "match" if row["status"] == "match" else f"**MISMATCH** {text}"
+    runs = row.get("runs", 1)
+    if row["status"] == "match":
+        return "match" if runs == 1 else f"match ({runs} of {runs} runs)"
+    return f"**MISMATCH** {text}" + (f" ({row['runs_matched']} of {runs} runs matched)" if runs > 1 else "")
 
 
 def main():

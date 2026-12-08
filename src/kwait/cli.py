@@ -34,6 +34,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--timeout", type=float, default=300, help="seconds to wait (default: 300)")
     p.add_argument("--interval", type=float, default=2, help="seconds between checks (default: 2)")
     p.add_argument("--stall", type=float, default=30, help="seconds without change before explaining (default: 30)")
+    p.add_argument("--settle", type=float, default=10, help="seconds the resource must stay ready with no container restarts before kwait reports ready, at least minReadySeconds (default: 10, 0 turns it off)")
     p.add_argument("--endpoints", action="store_true", help="also require ready Service endpoints")
     p.add_argument("--fail-fast", action="store_true", help="stop at once on causes that do not clear by themselves")
     p.add_argument("--json", action="store_true", help="print one JSON result on stdout; progress goes to stderr")
@@ -76,7 +77,7 @@ def main(argv: Optional[list] = None, kube: Optional[Kube] = None) -> int:
     result = wait(
         kube, resource, args.namespace,
         timeout=args.timeout, interval=args.interval, stall=args.stall,
-        endpoints=args.endpoints, fail_fast=args.fail_fast,
+        endpoints=args.endpoints, fail_fast=args.fail_fast, settle=args.settle,
         progress=say, report=say, llm=llm, context=args.context,
     )
 

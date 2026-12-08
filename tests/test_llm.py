@@ -103,7 +103,7 @@ def run(server, resource_ready=True, timeout=120, **kw):
     lines = []
     cluster = Cluster(deployment())
     result = wait(cluster.kube(), "deployment/web", NS, timeout=timeout, interval=2, stall=kw.pop("stall", 10),
-                  progress=lines.append, report=lambda t: lines.append(t), clock=clock, sleep=clock.sleep,
+                  progress=lines.append, report=lambda t: lines.append(t), clock=clock, sleep=clock.sleep, settle=kw.pop("settle", 0),
                   llm=cfg(server.url, **kw.pop("llm", {})), **kw)
     return result, lines
 
@@ -138,7 +138,7 @@ def test_llm_is_not_probed_before_the_resource_is_ready():
         steps = [deployment(available=0)] * 3 + [deployment()]
         cluster = Cluster(steps)
         result = wait(cluster.kube(), "deployment/web", NS, timeout=60, interval=2, stall=30,
-                      clock=clock, sleep=clock.sleep, llm=cfg(s.url))
+                      clock=clock, sleep=clock.sleep, llm=cfg(s.url), settle=0)
         assert result.outcome == "ready" and s.model_calls == 1
         assert result.llm.ready_at >= 6
 
@@ -153,7 +153,7 @@ def test_without_llm_options_nothing_changes():
 
 def test_cli_json_includes_llm_block(capsys, monkeypatch):
     with FakeLlm() as s:
-        code = cli.main(["deployment/web", "-n", NS, "--json", "--llm-url", s.url], kube=Cluster(deployment()).kube())
+        code = cli.main(["deployment/web", "-n", NS, "--json", "--settle", "0", "--llm-url", s.url], kube=Cluster(deployment()).kube())
     data = json.loads(capsys.readouterr().out)
     assert code == 0
     assert data["llm"]["highest_rung_passed"] == "completion" and data["llm"]["model"] == "tiny-model"
@@ -163,7 +163,7 @@ def test_cli_json_includes_llm_block(capsys, monkeypatch):
 def test_cli_reads_api_key_from_environment_and_never_prints_it(capsys, monkeypatch):
     monkeypatch.setenv("MY_KEY", "s3cret-value")
     with FakeLlm(require_key="s3cret-value") as s:
-        code = cli.main(["deployment/web", "-n", NS, "--llm-url", s.url, "--api-key-env", "MY_KEY"],
+        code = cli.main(["deployment/web", "-n", NS, "--settle", "0", "--llm-url", s.url, "--api-key-env", "MY_KEY"],
                         kube=Cluster(deployment()).kube())
     out = capsys.readouterr()
     assert code == 0 and "s3cret-value" not in out.out + out.err

@@ -14,7 +14,8 @@ def run(cluster, resource="deployment/web", timeout=60, **kw):
     clock = FakeClock()
     lines, reports = [], []
     result = wait(cluster.kube(), resource, NS, timeout=timeout, interval=2, stall=kw.pop("stall", 10),
-                  progress=lines.append, report=reports.append, clock=clock, sleep=clock.sleep, **kw)
+                  progress=lines.append, report=reports.append, clock=clock, sleep=clock.sleep,
+                  settle=kw.pop("settle", 0), **kw)
     return result, lines, reports
 
 
@@ -241,7 +242,7 @@ def test_kwait_never_calls_a_mutating_kubectl_verb():
 # ---- command line
 
 def test_cli_json_output(capsys):
-    code = cli.main(["deploy", "web", "-n", NS, "--json"], kube=Cluster(deployment()).kube())
+    code = cli.main(["deploy", "web", "-n", NS, "--json", "--settle", "0"], kube=Cluster(deployment()).kube())
     out = capsys.readouterr()
     data = json.loads(out.out)
     assert code == 0 and data["outcome"] == "ready" and data["name"] == "web"

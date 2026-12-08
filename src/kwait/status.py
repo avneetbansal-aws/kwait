@@ -40,6 +40,7 @@ def _deployment(obj: dict) -> Status:
     spec, st = obj.get("spec") or {}, obj.get("status") or {}
     want = _n(spec.get("replicas", 1))
     updated, total, avail = _n(st.get("updatedReplicas")), _n(st.get("replicas")), _n(st.get("availableReplicas"))
+    ready = _n(st.get("readyReplicas"))
     summary = f"{avail}/{want} available, {updated} updated"
     if _generation_pending(obj):
         return Status(PROGRESSING, "waiting for the controller to see the new spec")
@@ -48,7 +49,7 @@ def _deployment(obj: dict) -> Status:
         return Status(FAILED, summary, "ProgressDeadlineExceeded")
     if want == 0:
         return Status(READY, "scaled to 0 replicas")
-    if updated < want or total > updated or avail < want:
+    if updated < want or total > updated or avail < want or ready < want:
         return Status(PROGRESSING, summary)
     return Status(READY, summary)
 

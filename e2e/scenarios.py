@@ -174,11 +174,11 @@ SCENARIOS = [
          args=["--fail-fast"], expect_exit=1, expect_cause="image-pull"),
     dict(id="crash-loop", title="Container exits with code 1", kind="pod",
          manifest=deployment("web", image="busybox:1.36", command="""        command: ["sh", "-c", "echo boom; exit 1"]
-"""), resource="deployment/web", timeout=90, expect_exit=2, expect_cause="crash-loop"),
+"""), resource="deployment/web", timeout=90, expect_exit=2, expect_cause="crash-loop", repeat=3),
     dict(id="oom-killed", title="Container allocates 200 MiB with a 40 MiB limit", kind="pod",
          manifest=deployment("web", image="python:3.12-alpine", command="""        command: ["python", "-c", "x = bytearray(200*1024*1024); import time; time.sleep(600)"]
 """, extra_container="""        resources: {limits: {memory: 40Mi}}
-"""), resource="deployment/web", timeout=90, expect_exit=2, expect_cause="oom-killed"),
+"""), resource="deployment/web", timeout=90, expect_exit=2, expect_cause="oom-killed", repeat=3),
     dict(id="missing-secret", title="Environment variable reads a Secret that does not exist", kind="pod",
          manifest=deployment("web", extra_container="""        env:
         - name: DB_PASSWORD
@@ -252,7 +252,7 @@ spec:
     dict(id="init-crash", title="Init container exits with code 1", kind="pod",
          manifest=deployment("web", extra_pod="""      initContainers:
       - {name: setup, image: "busybox:1.36", command: ["sh", "-c", "echo init failed; exit 1"]}
-"""), resource="deployment/web", timeout=90, expect_exit=2, expect_cause="crash-loop"),
+"""), resource="deployment/web", timeout=90, expect_exit=2, expect_cause="crash-loop", repeat=3),
     dict(id="two-faults", title="Two containers: one cannot pull its image, the other crashes", kind="pod",
          manifest=deployment("web", image="busybox:1.36", command="""        command: ["sh", "-c", "exit 1"]
 """, extra_container="""      - name: sidecar

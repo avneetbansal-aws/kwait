@@ -150,8 +150,22 @@ def main():
                          "expected": {"exit": sc["expect_exit"], "cause": sc["expect_cause"]}, "note": f"CRD {sc['requires_crd']} not installed"})
             print(f"SKIP {sc['id']}", flush=True)
             continue
-        res = run_scenario(sc, out)
-        ok, err = judge(sc, res)
+        repeat = int(sc.get("repeat", 1))
+        runs = []
+        for attempt in range(1, repeat + 1):
+            res = run_scenario(sc, out)
+            ok, err = judge(sc, res)
+            runs.append((res, ok, err))
+            causes = (res.get("data") or {}).get("causes") or []
+            suffix = "" if attempt == 1 else f"-run{attempt}"
+            (out / f"{sc['id']}{suffix}.txt").write_text(
+                f"# {sc['title']}" + (f" (run {attempt} of {repeat})" if repeat > 1 else "") + "\n"
+                f"# expected: exit {sc['expect_exit']}, first cause {sc['expect_cause']}\n"
+                f"# actual:   exit {res.get('exit')}, first cause {causes[0]['code'] if causes else None}\n\n"
+                f"## progress and explanations (stderr)\n{res.get('stderr', '')}\n## result (stdout)\n{res.get('stdout', '')}\n{err}\n",
+                encoding="utf-8")
+        failed = [r for r in runs if not r[1]]
+        res, ok, err = failed[0] if failed else runs[-1]
         causes = (res.get("data") or {}).get("causes") or []
         row = {
             "id": sc["id"], "title": sc["title"], "kind": sc["kind"],
@@ -164,15 +178,12 @@ def main():
                        "elapsed_seconds": (res.get("data") or {}).get("elapsed_seconds"),
                        "all_causes": [c["code"] for c in causes],
                        "llm": (res.get("data") or {}).get("llm")},
-            "status": "match" if ok else "mismatch", "note": err,
+            "runs": repeat, "runs_matched": repeat - len(failed),
+            "status": "match" if not failed else "mismatch", "note": err,
         }
         rows.append(row)
-        (out / f"{sc['id']}.txt").write_text(
-            f"# {sc['title']}\n# expected: exit {sc['expect_exit']}, first cause {sc['expect_cause']}\n"
-            f"# actual:   exit {res.get('exit')}, first cause {row['actual']['cause']}\n\n"
-            f"## progress and explanations (stderr)\n{res.get('stderr', '')}\n## result (stdout)\n{res.get('stdout', '')}\n{err}\n",
-            encoding="utf-8")
-        print(f"{row['status'].upper():9} {sc['id']}: exit {row['actual']['exit']} cause {row['actual']['cause']}", flush=True)
+        print(f"{row['status'].upper():9} {sc['id']}: exit {row['actual']['exit']} cause {row['actual']['cause']}"
+              + (f" ({repeat - len(failed)} of {repeat} runs matched)" if repeat > 1 else ""), flush=True)
     (out / "results.json").write_text(json.dumps({"versions": versions, "scenarios": rows}, indent=2), encoding="utf-8")
     bad = [r for r in rows if r["status"] == "mismatch"]
     print(f"{len(rows) - len(bad)} of {len(rows)} scenarios matched the expected result", flush=True)

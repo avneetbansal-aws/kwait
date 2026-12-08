@@ -19,7 +19,7 @@ def deployment(name="web", replicas=3, updated=3, total=3, available=3, conditio
         "spec": {"replicas": replicas, "selector": {"matchLabels": LABELS},
                  "template": {"metadata": {"labels": LABELS}, "spec": {}}},
         "status": {"observedGeneration": observed, "replicas": total, "updatedReplicas": updated,
-                   "availableReplicas": available, "conditions": conditions or []},
+                   "availableReplicas": available, "readyReplicas": available, "conditions": conditions or []},
     }
 
 
@@ -101,6 +101,9 @@ class Cluster:
             svc = args[2].split("=", 1)[1]
             return 0, json.dumps({"items": [self.slices.get(svc, endpoint_slice(0))] if svc in self.slices else []}), ""
         if first in self.data:
+            if len(args) > 1 and not args[1].startswith("-"):
+                match = [o for o in self.data[first] if o["metadata"]["name"] == args[1]]
+                return (0, json.dumps(match[0]), "") if match else (1, "", "Error from server (NotFound)")
             return 0, json.dumps({"items": self.data[first]}), ""
         if first == "missing/thing" or self.target is None:
             return 1, "", 'Error from server (NotFound): not found'

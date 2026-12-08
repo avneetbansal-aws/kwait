@@ -20,7 +20,7 @@ It is a small Python program with no dependencies. It calls `kubectl`, so it use
 
 ## Adoption and tested scenarios
 
-**Maturity.** Version 0.1.0. The exit codes 0 to 3 are the stable interface. The wording of explanations and the JSON fields may still change before 1.0. The tool is read-only: the tests fail if it ever runs a `kubectl` verb other than `get`.
+**Maturity.** Version 0.1.2. The exit codes 0 to 3 are the stable interface. The wording of explanations and the JSON fields may still change before 1.0. The tool is read-only: the tests fail if it ever runs a `kubectl` verb other than `get`.
 
 **Where it fits.** Use it where a script needs to know that a deployment finished, and where a person needs to know why it did not. It replaces `kubectl rollout status` or `kubectl wait` in a CI/CD step after `kubectl apply`, `helm upgrade` or a GitOps sync, and works for any resource with a `Ready` or `Available` condition. A step that fails now says which cause is most likely instead of printing a timeout.
 
@@ -29,7 +29,7 @@ kubectl apply -f deploy.yaml
 kwait deployment/web -n shop --timeout 300 --fail-fast || exit 1
 ```
 
-**How it was tested.** Every scenario below was run on real kind clusters in GitHub Actions, on six Kubernetes versions (1.30 to 1.35). The expected exit code and the expected first cause were written before the run, in `e2e/scenarios.py`. The Actual columns are the recorded results. Each scenario name links to the full recorded output (progress lines, explanation and JSON) for Kubernetes 1.33. Output for the other versions is in `docs/e2e/`.
+**How it was tested.** Every scenario below was run on real kind clusters in GitHub Actions, on eight Kubernetes versions (1.30 to 1.37). The expected exit code and the expected first cause were written before the run, in `e2e/scenarios.py`. The Actual columns are the recorded results. Each scenario name links to the full recorded output (progress lines, explanation and JSON) for Kubernetes 1.33. Output for the other versions is in `docs/e2e/`.
 
 <!-- scenarios:start -->
 Scenarios that matched the expected result: 34 of 34 run on v1.30.13 (1 heavy skipped), 34 of 34 run on v1.31.14 (1 heavy skipped), 34 of 34 run on v1.32.11 (1 heavy skipped), 34 of 34 run on v1.33.12 (1 heavy skipped), 35 of 35 run on v1.34.11, 34 of 34 run on v1.35.8 (1 heavy skipped). kubectl client v1.35.0.
@@ -75,10 +75,21 @@ Scenarios that matched the expected result: 34 of 34 run on v1.30.13 (1 heavy sk
 
 **What the runs found.** The first run of 23 scenarios matched 22 on two versions and 23 on the third. The mismatch was a race in the test harness: a ValidatingAdmissionPolicy had not taken effect when the Deployment was created. Reading the recorded output also showed a defect that the expected values did not catch. The Pod Security case listed the same cause eleven times, once for every pod name. Both are fixed, and a unit test covers the repeated listing. After five scenarios were added (rollout to a bad image, failing init container, two faults in one pod, two limited-permission identities) and the matrix grew to six versions, one scenario failed on Kubernetes 1.33: the out-of-memory case was reported as a plain crash, because the pod's last state said "Error" with exit code 137 instead of "OOMKilled". The tool now reports exit code 137 with a memory limit as a likely out-of-memory kill. The final run of the 28 scenarios matched on all six versions. The LLM scenarios were added in a later run. For the real Ollama scenario, the first expectation was a gap of at least 5 seconds between Pod Ready and the first completion. The run showed 1.8 seconds, so that expectation was wrong and was changed to "completes", and the rerun matched. Each version has one run, not repeated runs, so timing and rare races are not measured.
 
+**Runs on a managed cluster and newer kind versions.** These runs were made outside GitHub Actions, on an existing non-production EKS Auto Mode cluster with two nodes (Kubernetes v1.36.5, kubectl client v1.34.1) and on kind v1.37.0. The taint scenario was not run on EKS, because it taints every node. The custom resource scenario was skipped on EKS, because that cluster has no cert-manager and the runner skips a scenario whose CRD is missing. The recorded output files will be added under `docs/e2e/` when they are copied over.
+
+| Run | Version of kwait | Matched | Mismatches |
+| --- | --- | --- | --- |
+| kind v1.37.0 | 0.1.0 | 26 of 28 | crash-loop and oom-killed reported ready (exit 0) |
+| EKS v1.36.5 | 0.1.0 | 27 of 28 | node-selector: taints printed first, affinity second |
+| EKS v1.36.5 | 0.1.1 | 26 of 28 | oom-killed reported ready (exit 0) after the right cause was printed at 15s; node-selector as above |
+
+Both defects are fixed in 0.1.2. First, a pod that crashes and restarts is Ready for a moment between crashes when it has no readiness probe, so the Deployment showed 1/1 available and kwait reported ready. The failure depends on timing, which is why crash-loop passed in one EKS run and failed in another. kwait now reports ready only after the resource stayed ready, with no new container restarts, for `--settle` seconds (default 10, or `minReadySeconds` if larger). The crash-loop, oom-killed and init-crash scenarios now run three times per version. Second, EKS Auto Mode has a system node pool whose node is tainted for critical add-ons. The scheduler message "0/2 nodes are available: 1 node(s) had untolerated taint(s), 1 node(s) didn't match Pod's node affinity/selector" made kwait print the taint first. A constraint the pod sets itself (node selector or affinity) now ranks above taints, unless every node is tainted. The rerun of 0.1.2 on EKS is pending.
+
 **Not covered yet.**
-- Managed clusters (EKS, GKE, AKS) and clusters with many nodes or thousands of pods.
+- GKE, AKS, and clusters with many nodes or thousands of pods. EKS is covered by the runs above.
 - The Service endpoint check when pods are Ready and the Service has no ready endpoint. That state is hard to produce on a real cluster. The unit tests cover it with hand-written objects, and the real run only covers the case where endpoints are present.
-- Windows nodes, and Kubernetes versions other than 1.30 to 1.35.
+- Windows nodes, and Kubernetes versions other than 1.30 to 1.37.
+- Containers that crash only after running for longer than the settle period. Raise `--settle` for those.
 
 To repeat the runs on a disposable cluster, install the package and run `python e2e/run.py --out docs/e2e/mine`. The workflow in `.github/workflows/e2e.yml` does the same for each Kubernetes version.
 
@@ -111,6 +122,7 @@ The progress line is printed again only when the state changes. If nothing chang
 | `--timeout` | Seconds to wait, default 300. |
 | `--interval` | Seconds between checks, default 2. |
 | `--stall` | Seconds without change before the first explanation, default 30. |
+| `--settle` | Seconds the resource must stay ready with no container restarts before kwait reports ready. Default 10. The resource's `minReadySeconds` is used when it is larger. 0 turns the check off. |
 | `--endpoints` | Also require at least one ready endpoint for every Service that selects the pods. |
 | `--fail-fast` | Stop at once when the cause will not clear by itself (image pull, configuration error, quota, webhook denial, out of memory). |
 | `--json` | Print one JSON result on stdout. Progress goes to stderr. |
@@ -130,8 +142,18 @@ The check has three rungs, and each needs the one below it: the server answers H
 
 `--llm-service svc/NAME:PORT` opens a local tunnel with `kubectl port-forward`, so it works without an ingress. `--llm-url` uses an address you already have. The API key is read from the environment variable named by `--api-key-env` and is never printed. Other options are `--llm-model`, `--llm-api completions` and `--llm-timeout`.
 
-What was tested: a simulated server (Python standard library, on kind) whose Pod is Ready at once while completions fail for 45 seconds, and variants that never complete, list no model, or need an API key. In those runs the gap between Kubernetes ready and the first completion was about 44 seconds, and the failures were explained correctly. A real Ollama server serving a small model on CPU also passed, but its first completion came about 2 seconds after the Pod became Ready, so that run did not show a gap. No GPU server (vLLM or similar) has been tested yet. See the scenario table below for the recorded results.
+What was tested on kind: a simulated server (Python standard library) whose Pod is Ready at once while completions fail for 45 seconds, and variants that never complete, list no model, or need an API key. In those runs the gap between Kubernetes ready and the first completion was about 44 seconds, and the failures were explained correctly. A real Ollama server serving a small model on CPU also passed. Its first completion came 1.8 seconds after the Pod became Ready, so that run did not show a gap.
 
+What was tested on a GPU: vLLM v0.35.0 (image `vllm/vllm-openai:v0.35.0`) serving Qwen/Qwen2.5-0.5B-Instruct with a maximum model length of 2048, on one g4dn.xlarge node (NVIDIA T4) in an EKS Auto Mode cluster, Kubernetes v1.36.5. vLLM fell back from bfloat16 to float16 on the T4 and served correctly. kwait ran with `--llm-service` and `--json`. Two set-ups were compared.
+
+| Set-up | Kubernetes ready at | First completion at | Gap | Attempts |
+| --- | --- | --- | --- | --- |
+| Readiness probe on `/health` | 204.8 s | 212.4 s | 7.6 s | 2 |
+| No readiness probe | 0 s | 99.5 s | 99.5 s | 24 |
+
+With the `/health` probe, vLLM v0.35.0 answered `/health` only after "Application startup complete" (engine start-up took 47.8 s, including 19 s of compilation), so Pod Ready was an honest signal in this version. Most of the 7.6 s gap was the local tunnel: the first attempt failed with connection refused while `kubectl port-forward` was opening. Without a readiness probe, Kubernetes reported the Deployment available at once, and the 23 attempts before the first completion failed with connection refused or connection reset until the server was up. That is the gap this check is for. The 0 s value needs care, because the Deployment had just been changed with the Recreate strategy. kwait 0.1.2 also checks `readyReplicas`, and it already required `observedGeneration` to reach `generation` and the updated and available counts to equal the desired replicas. This was one run per set-up on one model and one GPU type. The numbers are the values reported from that run, and the recorded files will be added under `docs/e2e/` when they are copied over.
+
+Known problem with vLLM on Kubernetes: a Service named `vllm` makes Kubernetes inject the variable `VLLM_PORT=tcp://IP:PORT` into pods in the namespace. vLLM reads it as its own port setting and stops at start-up. Set `enableServiceLinks: false` in the pod spec, or give the Service another name. When a vLLM container keeps crashing and a Service named `vllm` exists without that setting, kwait names this as the likely cause. Use the Recreate strategy for a Deployment that holds the only GPU, because with RollingUpdate the new pod stays Pending while the old pod holds the GPU.
 ## Exit codes
 
 | Code | Meaning |
@@ -148,6 +170,8 @@ When several causes apply, the most likely one prints first. Errors that stop po
 - A ResourceQuota, an admission webhook or Pod Security Admission blocks creating pods.
 - The image cannot be pulled, or the container configuration is wrong (for example a missing Secret).
 - The container crashes, with the last exit reason and exit code, or runs out of memory, with the memory limit.
+- The cloud has no capacity for the instance types the pod needs. Karpenter and EKS Auto Mode report this in events of type `InsufficientCapacityError` on the pod or on the NodeClaim it was nominated for. kwait ranks it first and lists the instance types and zones.
+- No node has an extended resource the pod requests, such as `nvidia.com/gpu`. This ranks above CPU and memory.
 - The pod cannot be scheduled because of insufficient CPU or memory, taints, a node selector or affinity, or an unbound PersistentVolumeClaim (with the claim and its storage class).
 - The readiness probe fails, with the probe path and the last failure message.
 - A readiness gate is not met.

@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node_image: ["kindest/node:v1.30.13", "kindest/node:v1.31.14", "kindest/node:v1.32.11", "kindest/node:v1.33.12", "kindest/node:v1.34.11", "kindest/node:v1.35.8"]
+        node_image: ["kindest/node:v1.30.13", "kindest/node:v1.31.14", "kindest/node:v1.32.11", "kindest/node:v1.33.12", "kindest/node:v1.34.11", "kindest/node:v1.35.8", "kindest/node:v1.36.4", "kindest/node:v1.37.0"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

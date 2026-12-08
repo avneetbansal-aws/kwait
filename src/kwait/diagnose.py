@@ -16,6 +16,8 @@ RANK = {
     "policy-denied": 11,
     "pod-security": 12,
     "create-failed": 14,
+    "cloud-capacity": 13,
+    "vllm-service-links": 19,
     "job-failed": 15,
     "image-pull": 20,
     "config-error": 21,
@@ -48,9 +50,12 @@ class Cause:
     evidence: str
     pods: list = field(default_factory=list)
     weight: int = 1
+    rank_override: Optional[int] = None
 
     @property
     def rank(self) -> int:
+        if self.rank_override is not None:
+            return self.rank_override
         return RANK.get(self.code, 70)
 
     def as_dict(self) -> dict:
@@ -78,6 +83,8 @@ def _scheduling_causes(pod: dict, kube: Kube, ns: str) -> list:
     body = re.split(r"\. ", body, maxsplit=1)[0]
     parts = re.split(r", (?=\d+ )", body)
     prefix = message.split(": ", 1)[0] if "nodes are available" in message else ""
+    total = re.match(r"\s*\d+/(\d+) nodes", message)
+    total_nodes = int(total.group(1)) if total else 0
     for part in parts:
         m = re.match(r"(\d+) (.*)", part.strip())
         count, desc = (int(m.group(1)), m.group(2)) if m else (1, part.strip())
@@ -86,6 +93,8 @@ def _scheduling_causes(pod: dict, kube: Kube, ns: str) -> list:
         if "insufficient" in low:
             resource = desc.split("Insufficient", 1)[1].strip().rstrip(".") or "resources"
             cause = Cause("insufficient-resources", f"No node has enough {resource} for this pod", _clip(message_ev), [name], count)
+            if "/" in resource:  # extended resource such as nvidia.com/gpu: the scarcest thing the pod asks for
+                cause.rank_override = RANK["insufficient-resources"] - 1
         elif "taint" in low:
             cause = Cause("taints", "Every node that fits is tainted and the pod does not tolerate the taint", _clip(message_ev), [name], count)
         elif ("affinity" in low and "volume" not in low) or "selector" in low:
@@ -97,6 +106,13 @@ def _scheduling_causes(pod: dict, kube: Kube, ns: str) -> list:
         causes.append(cause)
     if not causes:
         causes.append(Cause("unschedulable", "The scheduler cannot place the pod", _clip(message), [name]))
+    # A constraint the pod sets itself explains more than taints on nodes it would not use anyway,
+    # unless every node is tainted.
+    taints = [c for c in causes if c.code == "taints"]
+    if taints and any(c.code == "affinity" for c in causes) and not (total_nodes and taints[0].weight >= total_nodes):
+        for c in taints:
+            c.title = "Some nodes are tainted and the pod does not tolerate the taint"
+            c.rank_override = RANK["affinity"] + 1
     for cause in causes:
         if cause.code == "pvc-unbound":
             for vol in (pod.get("spec") or {}).get("volumes") or []:
@@ -112,6 +128,61 @@ def _scheduling_causes(pod: dict, kube: Kube, ns: str) -> list:
                     cause.evidence = f"PersistentVolumeClaim {claim} is Pending (storage class: {sc}). {cause.evidence}"
                     break
     return causes
+
+
+CAPACITY_WORDS = re.compile(r"insufficient\s*(instance\s*)?capacity", re.I)
+
+
+def _capacity_cause(kube: Kube, pods: list, events: list) -> list:
+    """Karpenter and EKS Auto Mode report a cloud capacity shortage on the pod or on the NodeClaim it was nominated for."""
+    names = {p["metadata"]["name"] for p in pods}
+    claims = set()
+    for ev in events:
+        if (ev.get("involvedObject") or {}).get("name") in names and ev.get("reason") == "Nominated":
+            claims.update(re.findall(r"nodeclaim/([\w.-]+)", ev.get("message", "")))
+    related = [e for e in events if (e.get("involvedObject") or {}).get("name") in names | claims]
+    for claim in sorted(claims):
+        related += [e for e in kube.items("events", "-A", "--field-selector", f"involvedObject.name={claim}")
+                    if (e.get("involvedObject") or {}).get("name") == claim]
+    messages = []
+    for ev in related:
+        text = ev.get("message", "")
+        if ev.get("reason") == "InsufficientCapacityError" or CAPACITY_WORDS.search(text):
+            if text not in messages:
+                messages.append(text)
+    if not messages:
+        return []
+    types, zones = [], []
+    for text in messages:
+        for t in re.findall(r"sufficient ([a-z0-9-]+\.[a-z0-9]+) capacity", text):
+            if t not in types:
+                types.append(t)
+        for z in re.findall(r"\b([a-z]{2}(?:-gov)?-[a-z]+-\d[a-z])\b", text):
+            if z not in zones:
+                zones.append(z)
+    detail = []
+    if types:
+        detail.append("instance types " + ", ".join(types))
+    if zones:
+        detail.append("zones " + ", ".join(zones))
+    evidence = ("No capacity for " + "; ".join(detail) + ". " if detail else "") + _clip(messages[-1], 220)
+    return [Cause("cloud-capacity", "The cloud has no capacity for the instance types this pod needs", evidence, sorted(names))]
+
+
+def _vllm_service_links(kube: Kube, pod: dict, ns: str) -> list:
+    spec = pod.get("spec") or {}
+    if spec.get("enableServiceLinks") is False:
+        return []
+    if not any("vllm" in (c.get("image") or "").lower() for c in spec.get("containers") or []):
+        return []
+    try:
+        kube.get("svc", "vllm", namespace=ns)
+    except KubectlError:
+        return []
+    return [Cause("vllm-service-links", "A Service named vllm breaks vLLM start-up",
+                  "Service vllm exists in this namespace and the pod does not set enableServiceLinks: false, so Kubernetes "
+                  "sets VLLM_PORT=tcp://IP:PORT in the container, which vLLM reads as its own port setting and stops. "
+                  "Set enableServiceLinks: false in the pod spec or rename the Service.", [pod["metadata"]["name"]])]
 
 
 def _probe_text(container: dict) -> str:
@@ -280,8 +351,13 @@ def diagnose(kube: Kube, obj: dict, namespace: str, check_endpoints: bool = Fals
         if (pod.get("status") or {}).get("phase") in ("Succeeded",):
             continue
         causes += _scheduling_causes(pod, kube, namespace)
-        causes += _container_causes(pod, events)
+        found = _container_causes(pod, events)
+        if any(c.code == "crash-loop" for c in found):
+            found += _vllm_service_links(kube, pod, namespace)
+        causes += found
         causes += _gate_causes(pod)
+    if any(c.code in ("insufficient-resources", "unschedulable", "affinity", "taints") for c in causes):
+        causes += _capacity_cause(kube, pods, events)
     if kind == "Deployment":
         prog = condition(obj, "Progressing")
         if prog.get("reason") == "ProgressDeadlineExceeded":

@@ -5,3 +5,7 @@
 The workflow `.github/workflows/e2e.yml` runs this on kind for three Kubernetes versions. To run it yourself, use a disposable cluster, because the taint scenario taints every node while it runs.
 
 `python e2e/run.py --out docs/e2e/mine`
+
+Install kwait into the same Python that runs `e2e/run.py`, for example `python -m pip install -e .` from the repository root. The runner starts kwait as `python -m kwait` with that Python. If kwait is installed elsewhere, every scenario fails with "No module named kwait".
+
+Some scenarios are skipped on purpose. The taint scenario taints every node, so it runs only with `--allow-disruptive`. The real Ollama scenario downloads a large image and a model, so it runs only with `--heavy`. The custom resource scenario needs cert-manager and is skipped when the cluster has no `certificates.cert-manager.io` CRD. The GitHub Actions workflow installs cert-manager first. The crash-loop, oom-killed and init-crash scenarios run three times, because the defect they test depended on timing.

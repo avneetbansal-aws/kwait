@@ -9,7 +9,7 @@ from typing import Callable, Optional
 from .diagnose import Cause, diagnose, endpoint_problems
 from .kube import Kube, KubectlError
 from .llm import LlmConfig, LlmReport, PortForward, api_base, probe as llm_probe_default
-from .status import ENDPOINT_KINDS, FAILED, PROGRESSING, READY, evaluate
+from .status import ENDPOINT_KINDS, FAILED, PROGRESSING, READY, WORKLOAD_KINDS, evaluate
 
 EXIT_READY, EXIT_FAILED, EXIT_TIMEOUT, EXIT_ERROR = 0, 1, 2, 3
 
@@ -59,6 +59,23 @@ def format_causes(causes: list, limit: int = 3) -> str:
     return "\n".join(lines)
 
 
+def restart_counts(kube: Kube, obj: dict, namespace: str) -> dict:
+    """Map of pod/container to restart count for the pods of this resource."""
+    if obj.get("kind") == "Pod":
+        pods = [obj]
+    else:
+        match = ((obj.get("spec") or {}).get("selector") or {}).get("matchLabels") or {}
+        if not match:
+            return {}
+        pods = kube.items("pods", "-l", ",".join(f"{k}={v}" for k, v in sorted(match.items())), namespace=namespace)
+    counts = {}
+    for p in pods:
+        st = p.get("status") or {}
+        for cs in (st.get("initContainerStatuses") or []) + (st.get("containerStatuses") or []):
+            counts[f"{p['metadata']['name']}/{cs.get('name')}"] = int(cs.get("restartCount") or 0)
+    return counts
+
+
 def wait(
     kube: Kube,
     resource: str,
@@ -72,6 +89,7 @@ def wait(
     report: Callable[[str], None] = lambda text: None,
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
+    settle: float = 10.0,
     llm: Optional[LlmConfig] = None,
     llm_probe: Callable = llm_probe_default,
     forward_factory: Callable = PortForward,
@@ -80,14 +98,14 @@ def wait(
     forward_holder: list = []
     try:
         return _wait(kube, resource, namespace, timeout, interval, stall, endpoints, fail_fast, progress, report,
-                     clock, sleep, llm, llm_probe, forward_factory, context, forward_holder)
+                     clock, sleep, llm, llm_probe, forward_factory, context, forward_holder, settle)
     finally:
         if forward_holder:
             forward_holder[0].stop()
 
 
 def _wait(kube, resource, namespace, timeout, interval, stall, endpoints, fail_fast, progress, report,
-          clock, sleep, llm, llm_probe, forward_factory, context, forward_holder) -> Result:
+          clock, sleep, llm, llm_probe, forward_factory, context, forward_holder, settle) -> Result:
     llm_report = LlmReport() if llm else None
     llm_causes: list = []
     start = clock()
@@ -96,6 +114,8 @@ def _wait(kube, resource, namespace, timeout, interval, stall, endpoints, fail_f
     diagnosed_key: Optional[str] = None
     result = Result("error", EXIT_ERROR, namespace=namespace, llm=llm_report)
     obj: dict = {}
+    ready_since: Optional[float] = None
+    restart_snapshot: dict = {}
 
     while True:
         elapsed = clock() - start
@@ -118,6 +138,24 @@ def _wait(kube, resource, namespace, timeout, interval, stall, endpoints, fail_f
             if missing:
                 state = PROGRESSING
                 summary += ", no ready endpoints for Service " + ", ".join(s for s, _ in missing)
+
+        # A pod that crashes and restarts is "available" for a moment between crashes. Only accept ready after the
+        # resource stayed ready, with no new container restarts, for the settle period.
+        settle_for = settle
+        if kind in WORKLOAD_KINDS:
+            settle_for = max(settle, float((obj.get("spec") or {}).get("minReadySeconds") or 0))
+        settling = False
+        if state == READY and settle_for > 0 and (kind in WORKLOAD_KINDS or kind == "Pod" and (obj.get("status") or {}).get("phase") == "Running"):
+            restarts = restart_counts(kube, obj, namespace)
+            restarted = any(restarts.get(k, 0) > v for k, v in restart_snapshot.items())
+            if ready_since is None or restarted:
+                ready_since, restart_snapshot = clock(), restarts
+            else:
+                restart_snapshot.update({k: v for k, v in restarts.items() if k not in restart_snapshot})
+            if clock() - ready_since < settle_for:
+                settling = True
+        elif state != READY:
+            ready_since, restart_snapshot = None, {}
 
         llm_causes = []
         if llm and state == READY:
@@ -149,6 +187,10 @@ def _wait(kube, resource, namespace, timeout, interval, stall, endpoints, fail_f
                 if llm.service and rung.stage == "connect" and forward_holder:
                     forward_holder[0].ensure(force=True)
 
+        if settling and state == READY:
+            state = PROGRESSING
+            summary += f", checking that it stays ready for {settle_for:g}s"
+
         label = f"{kind.lower()}/{name}"
         key = f"{state}|{summary}"
         if key != last_key:
@@ -159,6 +201,7 @@ def _wait(kube, resource, namespace, timeout, interval, stall, endpoints, fail_f
 
         if state == READY:
             result.outcome, result.exit_code = "ready", EXIT_READY
+            result.elapsed = clock() - start
             return result
 
         if state == FAILED:
@@ -185,6 +228,7 @@ def _wait(kube, resource, namespace, timeout, interval, stall, endpoints, fail_f
         if clock() - start >= timeout:
             result.outcome, result.exit_code = "timeout", EXIT_TIMEOUT
             result.causes = causes_now()
+            result.elapsed = clock() - start
             return result
 
         sleep(interval)
