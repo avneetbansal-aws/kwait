@@ -24,7 +24,7 @@ Also possible (2): The container keeps crashing [1 pod]
       "title": "The container image cannot be pulled",
       "evidence": "container \"sidecar\" image \"nginx:does-not-exist\": rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist\": failed to resolve reference \"docker.io/library/nginx:does-not-exist\": docker.io/library/nginx:does-not-exist: not found",
       "pods": [
-        "web-799cb79ccb-wvvck"
+        "web-799cb79ccb-wcjt6"
       ]
     },
     {
@@ -32,7 +32,7 @@ Also possible (2): The container keeps crashing [1 pod]
       "title": "The container keeps crashing",
       "evidence": "container \"app\" last exit: Error (exit code 1), restarts 4",
       "pods": [
-        "web-799cb79ccb-wvvck"
+        "web-799cb79ccb-wcjt6"
       ]
     }
   ]

@@ -20,9 +20,9 @@ No change for 10s. Most likely cause: The container image cannot be pulled [1 po
     {
       "code": "image-pull",
       "title": "The container image cannot be pulled",
-      "evidence": "container \"app\" image \"nginx:does-not-exist\": rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist\": failed to resolve reference \"docker.io/library/nginx:does-not-exist\": docker.io/library/nginx:does-not-exist: not found",
+      "evidence": "container \"app\" image \"nginx:does-not-exist\": Back-off pulling image \"nginx:does-not-exist\": ErrImagePull: rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist\": failed to resolve reference \"docker.io/library/nginx:does-not-exist\": docker.io/li...",
       "pods": [
-        "web-7548c9b558-7zphz"
+        "web-7548c9b558-k98rh"
       ]
     }
   ]

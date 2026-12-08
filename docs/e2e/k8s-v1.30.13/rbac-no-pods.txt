@@ -14,7 +14,7 @@ No change for 10s. No known cause found. Run kubectl describe on the resource an
   "name": "web",
   "namespace": "kw-rbac-no-pods",
   "summary": "0/1 available, 1 updated",
-  "elapsed_seconds": 30.8,
+  "elapsed_seconds": 30.6,
   "causes": []
 }
 

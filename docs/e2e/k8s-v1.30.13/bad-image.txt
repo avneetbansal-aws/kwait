@@ -15,14 +15,14 @@ No change for 10s. Most likely cause: The container image cannot be pulled [1 po
   "name": "web",
   "namespace": "kw-bad-image",
   "summary": "0/1 available, 1 updated",
-  "elapsed_seconds": 45.1,
+  "elapsed_seconds": 47.0,
   "causes": [
     {
       "code": "image-pull",
       "title": "The container image cannot be pulled",
       "evidence": "container \"app\" image \"nginx:does-not-exist\": Back-off pulling image \"nginx:does-not-exist\"",
       "pods": [
-        "web-5855c5f97d-gngm9"
+        "web-5855c5f97d-d5k7w"
       ]
     }
   ]

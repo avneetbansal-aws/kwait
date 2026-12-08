@@ -15,7 +15,7 @@ No change for 10s. Most likely cause: The Ready condition is False (DoesNotExist
   "name": "site",
   "namespace": "kw-custom-resource",
   "summary": "Ready=False (DoesNotExist)",
-  "elapsed_seconds": 45.3,
+  "elapsed_seconds": 46.9,
   "causes": [
     {
       "code": "condition-false",

@@ -1,0 +1,40 @@
+# Pod is Ready, models are listed, completions never work
+# expected: exit 2, first cause llm-loading
+# actual:   exit 2, first cause llm-loading
+
+## progress and explanations (stderr)
+[0s] deployment/llm: 0/1 available, 1 updated
+[2s] deployment/llm: 1/1 available, 1 updated, LLM completion failing (Model is loading)
+No change for 10s. Most likely cause: The model is listed but the server cannot complete yet
+  Evidence: POST http://127.0.0.1:55665/v1/chat/completions returned HTTP 503: Model is loading
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "llm",
+  "namespace": "kw-llm-sim-stuck",
+  "summary": "1/1 available, 1 updated, LLM completion failing (Model is loading)",
+  "elapsed_seconds": 60.4,
+  "causes": [
+    {
+      "code": "llm-loading",
+      "title": "The model is listed but the server cannot complete yet",
+      "evidence": "POST http://127.0.0.1:55665/v1/chat/completions returned HTTP 503: Model is loading",
+      "pods": []
+    }
+  ],
+  "llm": {
+    "base_url": "http://127.0.0.1:55665/v1",
+    "model": "sim-model",
+    "highest_rung_passed": "models",
+    "kubernetes_ready_at_seconds": 2.0,
+    "first_completion_at_seconds": null,
+    "gap_seconds": null,
+    "attempts": 29,
+    "completion_sample": ""
+  }
+}
+
+

@@ -20,7 +20,8 @@
         "evidence": null,
         "summary": "2/2 available, 2 updated",
         "elapsed_seconds": 4.1,
-        "all_causes": []
+        "all_causes": [],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -41,7 +42,8 @@
         "evidence": null,
         "summary": "2/2 available, 2 updated",
         "elapsed_seconds": 8.2,
-        "all_causes": []
+        "all_causes": [],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -64,7 +66,8 @@
         "elapsed_seconds": 45.3,
         "all_causes": [
           "image-pull"
-        ]
+        ],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -87,7 +90,8 @@
         "elapsed_seconds": 2.1,
         "all_causes": [
           "image-pull"
-        ]
+        ],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -110,7 +114,8 @@
         "elapsed_seconds": 90.5,
         "all_causes": [
           "crash-loop"
-        ]
+        ],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -130,10 +135,11 @@
         "cause_title": "The container ran out of memory and was killed",
         "evidence": "container \"app\" was OOMKilled (exit code 137, memory limit 40Mi, restarts 3)",
         "summary": "0/1 available, 1 updated",
-        "elapsed_seconds": 90.4,
+        "elapsed_seconds": 90.5,
         "all_causes": [
           "oom-killed"
-        ]
+        ],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -156,7 +162,8 @@
         "elapsed_seconds": 45.3,
         "all_causes": [
           "config-error"
-        ]
+        ],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -179,7 +186,8 @@
         "elapsed_seconds": 61.7,
         "all_causes": [
           "probe-failing"
-        ]
+        ],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -202,7 +210,8 @@
         "elapsed_seconds": 45.3,
         "all_causes": [
           "insufficient-resources"
-        ]
+        ],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -225,7 +234,8 @@
         "elapsed_seconds": 45.3,
         "all_causes": [
           "taints"
-        ]
+        ],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -248,7 +258,8 @@
         "elapsed_seconds": 45.3,
         "all_causes": [
           "affinity"
-        ]
+        ],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -271,7 +282,8 @@
         "elapsed_seconds": 45.4,
         "all_causes": [
           "pvc-unbound"
-        ]
+        ],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -289,12 +301,13 @@
         "outcome": "timeout",
         "cause": "quota-exceeded",
         "cause_title": "A ResourceQuota blocks creating pods",
-        "evidence": "pods \"web-5c6687bd6b-bfnxl\" is forbidden: exceeded quota: tiny, requested: pods=1, used: pods=1, limited: pods=1",
+        "evidence": "pods \"web-5c6687bd6b-r2xqn\" is forbidden: exceeded quota: tiny, requested: pods=1, used: pods=1, limited: pods=1",
         "summary": "1/3 available, 1 updated",
-        "elapsed_seconds": 61.7,
+        "elapsed_seconds": 61.8,
         "all_causes": [
           "quota-exceeded"
-        ]
+        ],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -312,12 +325,13 @@
         "outcome": "timeout",
         "cause": "pod-security",
         "cause_title": "Pod Security Admission rejected the pod",
-        "evidence": "pods \"web-5ff6868874-smklj\" is forbidden: violates PodSecurity \"restricted:latest\": privileged (container \"app\" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container \"app\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (co...",
+        "evidence": "pods \"web-5ff6868874-jdq9n\" is forbidden: violates PodSecurity \"restricted:latest\": privileged (container \"app\" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container \"app\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (co...",
         "summary": "0/1 available, 0 updated",
-        "elapsed_seconds": 61.7,
+        "elapsed_seconds": 61.8,
         "all_causes": [
           "pod-security"
-        ]
+        ],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -335,12 +349,13 @@
         "outcome": "timeout",
         "cause": "policy-denied",
         "cause_title": "An admission policy denied creating pods",
-        "evidence": "pods \"web-5c6687bd6b-97rsz\" is forbidden: ValidatingAdmissionPolicy 'kwait-deny-kw-admission-policy' with binding 'kwait-deny-kw-admission-policy' denied request: pods are not allowed in this namespace",
+        "evidence": "pods \"web-5c6687bd6b-4wjpq\" is forbidden: ValidatingAdmissionPolicy 'kwait-deny-kw-admission-policy' with binding 'kwait-deny-kw-admission-policy' denied request: pods are not allowed in this namespace",
         "summary": "0/1 available, 0 updated",
-        "elapsed_seconds": 61.7,
+        "elapsed_seconds": 61.8,
         "all_causes": [
           "policy-denied"
-        ]
+        ],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -363,7 +378,8 @@
         "elapsed_seconds": 61.7,
         "all_causes": [
           "image-pull"
-        ]
+        ],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -381,12 +397,13 @@
         "outcome": "timeout",
         "cause": "crash-loop",
         "cause_title": "The container keeps crashing",
-        "evidence": "container \"setup\" last exit: Error (exit code 1), restarts 4",
+        "evidence": "container \"setup\" last exit: Error (exit code 1), restarts 3",
         "summary": "0/1 available, 1 updated",
         "elapsed_seconds": 90.5,
         "all_causes": [
           "crash-loop"
-        ]
+        ],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -410,7 +427,8 @@
         "all_causes": [
           "image-pull",
           "crash-loop"
-        ]
+        ],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -433,7 +451,8 @@
         "elapsed_seconds": 45.3,
         "all_causes": [
           "image-pull"
-        ]
+        ],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -454,7 +473,8 @@
         "evidence": null,
         "summary": "0/1 available, 1 updated",
         "elapsed_seconds": 30.9,
-        "all_causes": []
+        "all_causes": [],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -475,7 +495,8 @@
         "evidence": null,
         "summary": "job complete",
         "elapsed_seconds": 4.1,
-        "all_causes": []
+        "all_causes": [],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -498,7 +519,8 @@
         "elapsed_seconds": 4.1,
         "all_causes": [
           "job-failed"
-        ]
+        ],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -518,8 +540,9 @@
         "cause_title": null,
         "evidence": null,
         "summary": "2/2 ready, 2 updated",
-        "elapsed_seconds": 4.1,
-        "all_causes": []
+        "elapsed_seconds": 2.1,
+        "all_causes": [],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -540,7 +563,8 @@
         "evidence": null,
         "summary": "1/1 ready, 1 updated",
         "elapsed_seconds": 2.1,
-        "all_causes": []
+        "all_causes": [],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -563,7 +587,8 @@
         "elapsed_seconds": 45.2,
         "all_causes": [
           "condition-false"
-        ]
+        ],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -584,10 +609,214 @@
         "evidence": null,
         "summary": "2/2 available, 2 updated",
         "elapsed_seconds": 2.1,
-        "all_causes": []
+        "all_causes": [],
+        "llm": null
       },
       "status": "match",
       "note": ""
+    },
+    {
+      "id": "llm-sim-healthy",
+      "title": "Simulated LLM server that completes at once",
+      "kind": "llm",
+      "expected": {
+        "exit": 0,
+        "cause": null
+      },
+      "actual": {
+        "exit": 0,
+        "outcome": "ready",
+        "cause": null,
+        "cause_title": null,
+        "evidence": null,
+        "summary": "1/1 available, 1 updated, LLM completion ok (sim-model)",
+        "elapsed_seconds": 2.1,
+        "all_causes": [],
+        "llm": {
+          "base_url": "http://127.0.0.1:38431/v1",
+          "model": "sim-model",
+          "highest_rung_passed": "completion",
+          "kubernetes_ready_at_seconds": 2.1,
+          "first_completion_at_seconds": 3.1,
+          "gap_seconds": 1.1,
+          "attempts": 1,
+          "completion_sample": "ready"
+        }
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "llm-sim-warmup",
+      "title": "Pod is Ready at once, /v1/models works, completions fail for the first 45 seconds",
+      "kind": "llm",
+      "expected": {
+        "exit": 0,
+        "cause": null
+      },
+      "actual": {
+        "exit": 0,
+        "outcome": "ready",
+        "cause": null,
+        "cause_title": null,
+        "evidence": null,
+        "summary": "1/1 available, 1 updated, LLM completion ok (sim-model)",
+        "elapsed_seconds": 46.6,
+        "all_causes": [],
+        "llm": {
+          "base_url": "http://127.0.0.1:57637/v1",
+          "model": "sim-model",
+          "highest_rung_passed": "completion",
+          "kubernetes_ready_at_seconds": 2.1,
+          "first_completion_at_seconds": 46.6,
+          "gap_seconds": 44.6,
+          "attempts": 22,
+          "completion_sample": "ready"
+        }
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "llm-sim-stuck",
+      "title": "Pod is Ready, models are listed, completions never work",
+      "kind": "llm",
+      "expected": {
+        "exit": 2,
+        "cause": "llm-loading"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "llm-loading",
+        "cause_title": "The model is listed but the server cannot complete yet",
+        "evidence": "POST http://127.0.0.1:47269/v1/chat/completions returned HTTP 503: Model is loading",
+        "summary": "1/1 available, 1 updated, LLM completion failing (Model is loading)",
+        "elapsed_seconds": 61.1,
+        "all_causes": [
+          "llm-loading"
+        ],
+        "llm": {
+          "base_url": "http://127.0.0.1:47269/v1",
+          "model": "sim-model",
+          "highest_rung_passed": "models",
+          "kubernetes_ready_at_seconds": 2.1,
+          "first_completion_at_seconds": null,
+          "gap_seconds": null,
+          "attempts": 29,
+          "completion_sample": ""
+        }
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "llm-sim-no-model",
+      "title": "Pod is Ready, the server lists no model",
+      "kind": "llm",
+      "expected": {
+        "exit": 2,
+        "cause": "llm-model-missing"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "llm-model-missing",
+        "cause_title": "The server lists no models",
+        "evidence": "GET http://127.0.0.1:32787/v1/models returned HTTP 200 with an empty model list. The model may still be loading or not pulled yet.",
+        "summary": "1/1 available, 1 updated, LLM models failing (no models listed)",
+        "elapsed_seconds": 46.4,
+        "all_causes": [
+          "llm-model-missing"
+        ],
+        "llm": {
+          "base_url": "http://127.0.0.1:32787/v1",
+          "model": "",
+          "highest_rung_passed": "connect",
+          "kubernetes_ready_at_seconds": 2.1,
+          "first_completion_at_seconds": null,
+          "gap_seconds": null,
+          "attempts": 22,
+          "completion_sample": ""
+        }
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "llm-sim-auth-missing",
+      "title": "Server needs an API key and none is given, with --fail-fast",
+      "kind": "llm",
+      "expected": {
+        "exit": 1,
+        "cause": "llm-auth"
+      },
+      "actual": {
+        "exit": 1,
+        "outcome": "failed",
+        "cause": "llm-auth",
+        "cause_title": "The LLM endpoint rejected the API key",
+        "evidence": "GET http://127.0.0.1:38991/v1/models returned HTTP 401: Invalid API key. Set --api-key-env to the name of the variable that holds the key.",
+        "summary": "1/1 available, 1 updated, LLM models failing (Invalid API key)",
+        "elapsed_seconds": 2.1,
+        "all_causes": [
+          "llm-auth"
+        ],
+        "llm": {
+          "base_url": "http://127.0.0.1:38991/v1",
+          "model": "",
+          "highest_rung_passed": "connect",
+          "kubernetes_ready_at_seconds": 2.1,
+          "first_completion_at_seconds": null,
+          "gap_seconds": null,
+          "attempts": 1,
+          "completion_sample": ""
+        }
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "llm-sim-auth-ok",
+      "title": "Server needs an API key and it is given through --api-key-env",
+      "kind": "llm",
+      "expected": {
+        "exit": 0,
+        "cause": null
+      },
+      "actual": {
+        "exit": 0,
+        "outcome": "ready",
+        "cause": null,
+        "cause_title": null,
+        "evidence": null,
+        "summary": "1/1 available, 1 updated, LLM completion ok (sim-model)",
+        "elapsed_seconds": 2.1,
+        "all_causes": [],
+        "llm": {
+          "base_url": "http://127.0.0.1:48289/v1",
+          "model": "sim-model",
+          "highest_rung_passed": "completion",
+          "kubernetes_ready_at_seconds": 2.1,
+          "first_completion_at_seconds": 3.1,
+          "gap_seconds": 1.1,
+          "attempts": 1,
+          "completion_sample": "ready"
+        }
+      },
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "llm-ollama-real",
+      "title": "Real Ollama server on CPU (smollm2:135m), model pulled while the Pod becomes Ready",
+      "kind": "llm",
+      "status": "skipped",
+      "expected": {
+        "exit": 0,
+        "cause": null
+      },
+      "note": "heavy, needs --heavy"
     },
     {
       "id": "not-found",
@@ -605,7 +834,8 @@
         "evidence": null,
         "summary": "Error from server (NotFound): namespaces \"kw-not-found\" not found",
         "elapsed_seconds": 0.0,
-        "all_causes": []
+        "all_causes": [],
+        "llm": null
       },
       "status": "match",
       "note": ""
@@ -626,7 +856,8 @@
         "evidence": null,
         "summary": "kubectl was not found on PATH",
         "elapsed_seconds": 0.0,
-        "all_causes": []
+        "all_causes": [],
+        "llm": null
       },
       "status": "match",
       "note": ""

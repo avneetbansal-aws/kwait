@@ -17,14 +17,14 @@ Also possible (2): The container keeps crashing [1 pod]
   "name": "web",
   "namespace": "kw-two-faults",
   "summary": "0/1 available, 1 updated",
-  "elapsed_seconds": 90.3,
+  "elapsed_seconds": 90.6,
   "causes": [
     {
       "code": "image-pull",
       "title": "The container image cannot be pulled",
       "evidence": "container \"sidecar\" image \"nginx:does-not-exist\": Back-off pulling image \"nginx:does-not-exist\": ErrImagePull: rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist\": failed to resolve reference \"docker.io/library/nginx:does-not-exist\": docker.i...",
       "pods": [
-        "web-849c777cc4-wccwd"
+        "web-849c777cc4-2djtk"
       ]
     },
     {
@@ -32,7 +32,7 @@ Also possible (2): The container keeps crashing [1 pod]
       "title": "The container keeps crashing",
       "evidence": "container \"app\" last exit: Error (exit code 1), restarts 3",
       "pods": [
-        "web-849c777cc4-wccwd"
+        "web-849c777cc4-2djtk"
       ]
     }
   ]

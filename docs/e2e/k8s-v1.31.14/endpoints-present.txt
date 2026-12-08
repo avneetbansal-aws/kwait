@@ -14,7 +14,7 @@
   "name": "web",
   "namespace": "kw-endpoints-present",
   "summary": "2/2 available, 2 updated",
-  "elapsed_seconds": 2.1,
+  "elapsed_seconds": 2.0,
   "causes": []
 }
 

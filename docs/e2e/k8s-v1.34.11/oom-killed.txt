@@ -20,9 +20,9 @@ No change for 10s. Most likely cause: The container ran out of memory and was ki
     {
       "code": "oom-killed",
       "title": "The container ran out of memory and was killed",
-      "evidence": "container \"app\" was OOMKilled (exit code 137, memory limit 40Mi, restarts 3)",
+      "evidence": "container \"app\" was OOMKilled (exit code 137, memory limit 40Mi, restarts 4)",
       "pods": [
-        "web-55d8fbf4c8-szr6t"
+        "web-55d8fbf4c8-zhjhg"
       ]
     }
   ]

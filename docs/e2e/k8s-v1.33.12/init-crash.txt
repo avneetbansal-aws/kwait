@@ -20,9 +20,9 @@ No change for 10s. Most likely cause: The container keeps crashing [1 pod]
     {
       "code": "crash-loop",
       "title": "The container keeps crashing",
-      "evidence": "container \"setup\" last exit: Error (exit code 1), restarts 4",
+      "evidence": "container \"setup\" last exit: Error (exit code 1), restarts 3",
       "pods": [
-        "web-7c65555dc7-5sk8v"
+        "web-7c65555dc7-pxdx4"
       ]
     }
   ]
