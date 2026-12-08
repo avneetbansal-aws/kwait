@@ -22,7 +22,7 @@ It is a small Python program with no dependencies. It calls `kubectl`, so it use
 pip install .
 ```
 
-Python 3.9 or newer and `kubectl` on the PATH are required. The package is not on PyPI yet.
+Python 3.10 or newer and `kubectl` on the PATH are required. The package is not on PyPI yet.
 
 ## Use
 
