@@ -1,0 +1,30 @@
+# ResourceQuota allows 1 pod, Deployment wants 3
+# expected: exit 2, first cause quota-exceeded
+# actual:   exit 2, first cause quota-exceeded
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/3 available, 1 updated
+[2s] deployment/web: 1/3 available, 1 updated
+No change for 10s. Most likely cause: A ResourceQuota blocks creating pods
+  Evidence: pods "web-789dc4db69-4qth2" is forbidden: exceeded quota: tiny, requested: pods=1, used: pods=1, limited: pods=1
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-quota",
+  "summary": "1/3 available, 1 updated",
+  "elapsed_seconds": 62.1,
+  "causes": [
+    {
+      "code": "quota-exceeded",
+      "title": "A ResourceQuota blocks creating pods",
+      "evidence": "pods \"web-789dc4db69-4qth2\" is forbidden: exceeded quota: tiny, requested: pods=1, used: pods=1, limited: pods=1",
+      "pods": []
+    }
+  ]
+}
+
+

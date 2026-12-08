@@ -5,7 +5,7 @@
 ## progress and explanations (stderr)
 [0s] deployment/web: 0/1 available, 0 updated
 No change for 10s. Most likely cause: An admission policy denied creating pods
-  Evidence: pods "web-5c6687bd6b-4wjpq" is forbidden: ValidatingAdmissionPolicy 'kwait-deny-kw-admission-policy' with binding 'kwait-deny-kw-admission-policy' denied request: pods are not allowed in this namespace
+  Evidence: pods "web-5c6687bd6b-fbhcq" is forbidden: ValidatingAdmissionPolicy 'kwait-deny-kw-admission-policy' with binding 'kwait-deny-kw-admission-policy' denied request: pods are not allowed in this namespace
 
 ## result (stdout)
 {
@@ -15,12 +15,12 @@ No change for 10s. Most likely cause: An admission policy denied creating pods
   "name": "web",
   "namespace": "kw-admission-policy",
   "summary": "0/1 available, 0 updated",
-  "elapsed_seconds": 61.8,
+  "elapsed_seconds": 61.5,
   "causes": [
     {
       "code": "policy-denied",
       "title": "An admission policy denied creating pods",
-      "evidence": "pods \"web-5c6687bd6b-4wjpq\" is forbidden: ValidatingAdmissionPolicy 'kwait-deny-kw-admission-policy' with binding 'kwait-deny-kw-admission-policy' denied request: pods are not allowed in this namespace",
+      "evidence": "pods \"web-5c6687bd6b-fbhcq\" is forbidden: ValidatingAdmissionPolicy 'kwait-deny-kw-admission-policy' with binding 'kwait-deny-kw-admission-policy' denied request: pods are not allowed in this namespace",
       "pods": []
     }
   ]

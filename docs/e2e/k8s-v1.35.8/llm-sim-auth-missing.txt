@@ -19,12 +19,12 @@
     {
       "code": "llm-auth",
       "title": "The LLM endpoint rejected the API key",
-      "evidence": "GET http://127.0.0.1:51913/v1/models returned HTTP 401: Invalid API key. Set --api-key-env to the name of the variable that holds the key.",
+      "evidence": "GET http://127.0.0.1:34233/v1/models returned HTTP 401: Invalid API key. Set --api-key-env to the name of the variable that holds the key.",
       "pods": []
     }
   ],
   "llm": {
-    "base_url": "http://127.0.0.1:51913/v1",
+    "base_url": "http://127.0.0.1:34233/v1",
     "model": "",
     "highest_rung_passed": "connect",
     "kubernetes_ready_at_seconds": 2.0,

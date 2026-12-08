@@ -19,10 +19,12 @@
         "cause_title": null,
         "evidence": null,
         "summary": "2/2 available, 2 updated",
-        "elapsed_seconds": 4.1,
+        "elapsed_seconds": 14.6,
         "all_causes": [],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -41,10 +43,12 @@
         "cause_title": null,
         "evidence": null,
         "summary": "2/2 available, 2 updated",
-        "elapsed_seconds": 8.2,
+        "elapsed_seconds": 20.7,
         "all_causes": [],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -63,12 +67,14 @@
         "cause_title": "The container image cannot be pulled",
         "evidence": "container \"app\" image \"nginx:does-not-exist\": Back-off pulling image \"nginx:does-not-exist\": ErrImagePull: rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist\": failed to resolve reference \"docker.io/library/nginx:does-not-exist\": docker.io/li...",
         "summary": "0/1 available, 1 updated",
-        "elapsed_seconds": 45.3,
+        "elapsed_seconds": 45.2,
         "all_causes": [
           "image-pull"
         ],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -87,12 +93,14 @@
         "cause_title": "The container image cannot be pulled",
         "evidence": "container \"app\" image \"nginx:does-not-exist\": rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist\": failed to resolve reference \"docker.io/library/nginx:does-not-exist\": docker.io/library/nginx:does-not-exist: not found",
         "summary": "0/1 available, 1 updated",
-        "elapsed_seconds": 2.1,
+        "elapsed_seconds": 2.0,
         "all_causes": [
           "image-pull"
         ],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -111,12 +119,14 @@
         "cause_title": "The container keeps crashing",
         "evidence": "container \"app\" last exit: Error (exit code 1), restarts 4",
         "summary": "0/1 available, 1 updated",
-        "elapsed_seconds": 90.5,
+        "elapsed_seconds": 92.1,
         "all_causes": [
           "crash-loop"
         ],
         "llm": null
       },
+      "runs": 3,
+      "runs_matched": 3,
       "status": "match",
       "note": ""
     },
@@ -133,14 +143,16 @@
         "outcome": "timeout",
         "cause": "oom-killed",
         "cause_title": "The container ran out of memory and was killed",
-        "evidence": "container \"app\" was OOMKilled (exit code 137, memory limit 40Mi, restarts 3)",
+        "evidence": "container \"app\" was OOMKilled (exit code 137, memory limit 40Mi, restarts 4)",
         "summary": "0/1 available, 1 updated",
-        "elapsed_seconds": 90.5,
+        "elapsed_seconds": 92.1,
         "all_causes": [
           "oom-killed"
         ],
         "llm": null
       },
+      "runs": 3,
+      "runs_matched": 3,
       "status": "match",
       "note": ""
     },
@@ -159,12 +171,14 @@
         "cause_title": "The container cannot be created from its configuration",
         "evidence": "container \"app\": secret \"db-pass\" not found",
         "summary": "0/1 available, 1 updated",
-        "elapsed_seconds": 45.3,
+        "elapsed_seconds": 45.2,
         "all_causes": [
           "config-error"
         ],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -183,12 +197,14 @@
         "cause_title": "The readiness probe is failing",
         "evidence": "container \"app\" (HTTP GET /nope on port 80): Readiness probe failed: HTTP probe failed with statuscode: 404",
         "summary": "0/1 available, 1 updated",
-        "elapsed_seconds": 61.7,
+        "elapsed_seconds": 61.5,
         "all_causes": [
           "probe-failing"
         ],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -207,12 +223,14 @@
         "cause_title": "No node has enough cpu for this pod",
         "evidence": "0/1 nodes are available: 1 Insufficient cpu",
         "summary": "0/1 available, 1 updated",
-        "elapsed_seconds": 45.3,
+        "elapsed_seconds": 45.2,
         "all_causes": [
           "insufficient-resources"
         ],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -231,12 +249,14 @@
         "cause_title": "Every node that fits is tainted and the pod does not tolerate the taint",
         "evidence": "0/1 nodes are available: 1 node(s) had untolerated taint {kwait-test: true}",
         "summary": "0/1 available, 1 updated",
-        "elapsed_seconds": 45.3,
+        "elapsed_seconds": 45.1,
         "all_causes": [
           "taints"
         ],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -255,12 +275,14 @@
         "cause_title": "The node selector or affinity matches no available node",
         "evidence": "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector",
         "summary": "0/1 available, 1 updated",
-        "elapsed_seconds": 45.3,
+        "elapsed_seconds": 45.2,
         "all_causes": [
           "affinity"
         ],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -279,12 +301,14 @@
         "cause_title": "A PersistentVolumeClaim is not bound",
         "evidence": "PersistentVolumeClaim data is Pending (storage class: does-not-exist). 0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
         "summary": "0/1 available, 1 updated",
-        "elapsed_seconds": 45.4,
+        "elapsed_seconds": 45.2,
         "all_causes": [
           "pvc-unbound"
         ],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -301,14 +325,16 @@
         "outcome": "timeout",
         "cause": "quota-exceeded",
         "cause_title": "A ResourceQuota blocks creating pods",
-        "evidence": "pods \"web-5c6687bd6b-r2xqn\" is forbidden: exceeded quota: tiny, requested: pods=1, used: pods=1, limited: pods=1",
+        "evidence": "pods \"web-5c6687bd6b-xkkpx\" is forbidden: exceeded quota: tiny, requested: pods=1, used: pods=1, limited: pods=1",
         "summary": "1/3 available, 1 updated",
-        "elapsed_seconds": 61.8,
+        "elapsed_seconds": 61.5,
         "all_causes": [
           "quota-exceeded"
         ],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -325,14 +351,16 @@
         "outcome": "timeout",
         "cause": "pod-security",
         "cause_title": "Pod Security Admission rejected the pod",
-        "evidence": "pods \"web-5ff6868874-jdq9n\" is forbidden: violates PodSecurity \"restricted:latest\": privileged (container \"app\" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container \"app\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (co...",
+        "evidence": "pods \"web-5ff6868874-sgmv8\" is forbidden: violates PodSecurity \"restricted:latest\": privileged (container \"app\" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container \"app\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (co...",
         "summary": "0/1 available, 0 updated",
-        "elapsed_seconds": 61.8,
+        "elapsed_seconds": 61.5,
         "all_causes": [
           "pod-security"
         ],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -349,14 +377,16 @@
         "outcome": "timeout",
         "cause": "policy-denied",
         "cause_title": "An admission policy denied creating pods",
-        "evidence": "pods \"web-5c6687bd6b-4wjpq\" is forbidden: ValidatingAdmissionPolicy 'kwait-deny-kw-admission-policy' with binding 'kwait-deny-kw-admission-policy' denied request: pods are not allowed in this namespace",
+        "evidence": "pods \"web-5c6687bd6b-fbhcq\" is forbidden: ValidatingAdmissionPolicy 'kwait-deny-kw-admission-policy' with binding 'kwait-deny-kw-admission-policy' denied request: pods are not allowed in this namespace",
         "summary": "0/1 available, 0 updated",
-        "elapsed_seconds": 61.8,
+        "elapsed_seconds": 61.5,
         "all_causes": [
           "policy-denied"
         ],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -375,12 +405,14 @@
         "cause_title": "The container image cannot be pulled",
         "evidence": "container \"app\" image \"nginx:does-not-exist\": rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist\": failed to resolve reference \"docker.io/library/nginx:does-not-exist\": docker.io/library/nginx:does-not-exist: not found",
         "summary": "2/2 available, 1 updated",
-        "elapsed_seconds": 61.7,
+        "elapsed_seconds": 61.5,
         "all_causes": [
           "image-pull"
         ],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -397,14 +429,16 @@
         "outcome": "timeout",
         "cause": "crash-loop",
         "cause_title": "The container keeps crashing",
-        "evidence": "container \"setup\" last exit: Error (exit code 1), restarts 3",
+        "evidence": "container \"setup\" last exit: Error (exit code 1), restarts 4",
         "summary": "0/1 available, 1 updated",
-        "elapsed_seconds": 90.5,
+        "elapsed_seconds": 92.1,
         "all_causes": [
           "crash-loop"
         ],
         "llm": null
       },
+      "runs": 3,
+      "runs_matched": 3,
       "status": "match",
       "note": ""
     },
@@ -423,13 +457,15 @@
         "cause_title": "The container image cannot be pulled",
         "evidence": "container \"sidecar\" image \"nginx:does-not-exist\": rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist\": failed to resolve reference \"docker.io/library/nginx:does-not-exist\": docker.io/library/nginx:does-not-exist: not found",
         "summary": "0/1 available, 1 updated",
-        "elapsed_seconds": 90.5,
+        "elapsed_seconds": 92.0,
         "all_causes": [
           "image-pull",
           "crash-loop"
         ],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -446,14 +482,16 @@
         "outcome": "timeout",
         "cause": "image-pull",
         "cause_title": "The container image cannot be pulled",
-        "evidence": "container \"app\" image \"nginx:does-not-exist\": Back-off pulling image \"nginx:does-not-exist\": ErrImagePull: rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist\": failed to resolve reference \"docker.io/library/nginx:does-not-exist\": docker.io/li...",
+        "evidence": "container \"app\" image \"nginx:does-not-exist\": rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist\": failed to resolve reference \"docker.io/library/nginx:does-not-exist\": docker.io/library/nginx:does-not-exist: not found",
         "summary": "0/1 available, 1 updated",
-        "elapsed_seconds": 45.3,
+        "elapsed_seconds": 47.1,
         "all_causes": [
           "image-pull"
         ],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -472,10 +510,12 @@
         "cause_title": null,
         "evidence": null,
         "summary": "0/1 available, 1 updated",
-        "elapsed_seconds": 30.9,
+        "elapsed_seconds": 30.8,
         "all_causes": [],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -498,6 +538,8 @@
         "all_causes": [],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -522,6 +564,8 @@
         ],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -540,10 +584,12 @@
         "cause_title": null,
         "evidence": null,
         "summary": "2/2 ready, 2 updated",
-        "elapsed_seconds": 2.1,
+        "elapsed_seconds": 12.5,
         "all_causes": [],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -562,10 +608,12 @@
         "cause_title": null,
         "evidence": null,
         "summary": "1/1 ready, 1 updated",
-        "elapsed_seconds": 2.1,
+        "elapsed_seconds": 12.5,
         "all_causes": [],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -584,12 +632,14 @@
         "cause_title": "The Ready condition is False (DoesNotExist)",
         "evidence": "Issuing certificate as Secret does not exist",
         "summary": "Ready=False (DoesNotExist)",
-        "elapsed_seconds": 45.2,
+        "elapsed_seconds": 47.0,
         "all_causes": [
           "condition-false"
         ],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -608,10 +658,12 @@
         "cause_title": null,
         "evidence": null,
         "summary": "2/2 available, 2 updated",
-        "elapsed_seconds": 2.1,
+        "elapsed_seconds": 12.9,
         "all_causes": [],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -630,19 +682,21 @@
         "cause_title": null,
         "evidence": null,
         "summary": "1/1 available, 1 updated, LLM completion ok (sim-model)",
-        "elapsed_seconds": 2.1,
+        "elapsed_seconds": 13.5,
         "all_causes": [],
         "llm": {
-          "base_url": "http://127.0.0.1:38431/v1",
+          "base_url": "http://127.0.0.1:45787/v1",
           "model": "sim-model",
           "highest_rung_passed": "completion",
-          "kubernetes_ready_at_seconds": 2.1,
-          "first_completion_at_seconds": 3.1,
-          "gap_seconds": 1.1,
-          "attempts": 1,
+          "kubernetes_ready_at_seconds": 2.0,
+          "first_completion_at_seconds": 13.5,
+          "gap_seconds": 11.5,
+          "attempts": 6,
           "completion_sample": "ready"
         }
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -661,19 +715,21 @@
         "cause_title": null,
         "evidence": null,
         "summary": "1/1 available, 1 updated, LLM completion ok (sim-model)",
-        "elapsed_seconds": 46.6,
+        "elapsed_seconds": 46.9,
         "all_causes": [],
         "llm": {
-          "base_url": "http://127.0.0.1:57637/v1",
+          "base_url": "http://127.0.0.1:39979/v1",
           "model": "sim-model",
           "highest_rung_passed": "completion",
-          "kubernetes_ready_at_seconds": 2.1,
-          "first_completion_at_seconds": 46.6,
-          "gap_seconds": 44.6,
+          "kubernetes_ready_at_seconds": 2.0,
+          "first_completion_at_seconds": 46.9,
+          "gap_seconds": 44.9,
           "attempts": 22,
           "completion_sample": "ready"
         }
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -690,23 +746,25 @@
         "outcome": "timeout",
         "cause": "llm-loading",
         "cause_title": "The model is listed but the server cannot complete yet",
-        "evidence": "POST http://127.0.0.1:47269/v1/chat/completions returned HTTP 503: Model is loading",
+        "evidence": "POST http://127.0.0.1:57933/v1/chat/completions returned HTTP 503: Model is loading",
         "summary": "1/1 available, 1 updated, LLM completion failing (Model is loading)",
-        "elapsed_seconds": 61.1,
+        "elapsed_seconds": 61.6,
         "all_causes": [
           "llm-loading"
         ],
         "llm": {
-          "base_url": "http://127.0.0.1:47269/v1",
+          "base_url": "http://127.0.0.1:57933/v1",
           "model": "sim-model",
           "highest_rung_passed": "models",
-          "kubernetes_ready_at_seconds": 2.1,
+          "kubernetes_ready_at_seconds": 2.0,
           "first_completion_at_seconds": null,
           "gap_seconds": null,
           "attempts": 29,
           "completion_sample": ""
         }
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -723,23 +781,25 @@
         "outcome": "timeout",
         "cause": "llm-model-missing",
         "cause_title": "The server lists no models",
-        "evidence": "GET http://127.0.0.1:32787/v1/models returned HTTP 200 with an empty model list. The model may still be loading or not pulled yet.",
+        "evidence": "GET http://127.0.0.1:43607/v1/models returned HTTP 200 with an empty model list. The model may still be loading or not pulled yet.",
         "summary": "1/1 available, 1 updated, LLM models failing (no models listed)",
-        "elapsed_seconds": 46.4,
+        "elapsed_seconds": 46.8,
         "all_causes": [
           "llm-model-missing"
         ],
         "llm": {
-          "base_url": "http://127.0.0.1:32787/v1",
+          "base_url": "http://127.0.0.1:43607/v1",
           "model": "",
           "highest_rung_passed": "connect",
-          "kubernetes_ready_at_seconds": 2.1,
+          "kubernetes_ready_at_seconds": 2.0,
           "first_completion_at_seconds": null,
           "gap_seconds": null,
           "attempts": 22,
           "completion_sample": ""
         }
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -756,23 +816,25 @@
         "outcome": "failed",
         "cause": "llm-auth",
         "cause_title": "The LLM endpoint rejected the API key",
-        "evidence": "GET http://127.0.0.1:38991/v1/models returned HTTP 401: Invalid API key. Set --api-key-env to the name of the variable that holds the key.",
+        "evidence": "GET http://127.0.0.1:50813/v1/models returned HTTP 401: Invalid API key. Set --api-key-env to the name of the variable that holds the key.",
         "summary": "1/1 available, 1 updated, LLM models failing (Invalid API key)",
-        "elapsed_seconds": 2.1,
+        "elapsed_seconds": 2.0,
         "all_causes": [
           "llm-auth"
         ],
         "llm": {
-          "base_url": "http://127.0.0.1:38991/v1",
+          "base_url": "http://127.0.0.1:50813/v1",
           "model": "",
           "highest_rung_passed": "connect",
-          "kubernetes_ready_at_seconds": 2.1,
+          "kubernetes_ready_at_seconds": 2.0,
           "first_completion_at_seconds": null,
           "gap_seconds": null,
           "attempts": 1,
           "completion_sample": ""
         }
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -791,19 +853,21 @@
         "cause_title": null,
         "evidence": null,
         "summary": "1/1 available, 1 updated, LLM completion ok (sim-model)",
-        "elapsed_seconds": 2.1,
+        "elapsed_seconds": 13.6,
         "all_causes": [],
         "llm": {
-          "base_url": "http://127.0.0.1:48289/v1",
+          "base_url": "http://127.0.0.1:44841/v1",
           "model": "sim-model",
           "highest_rung_passed": "completion",
-          "kubernetes_ready_at_seconds": 2.1,
-          "first_completion_at_seconds": 3.1,
-          "gap_seconds": 1.1,
-          "attempts": 1,
+          "kubernetes_ready_at_seconds": 2.0,
+          "first_completion_at_seconds": 13.6,
+          "gap_seconds": 11.5,
+          "attempts": 6,
           "completion_sample": "ready"
         }
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -837,6 +901,8 @@
         "all_causes": [],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     },
@@ -859,6 +925,8 @@
         "all_causes": [],
         "llm": null
       },
+      "runs": 1,
+      "runs_matched": 1,
       "status": "match",
       "note": ""
     }

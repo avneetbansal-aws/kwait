@@ -1,0 +1,31 @@
+# Container allocates 200 MiB with a 40 MiB limit (run 2 of 3)
+# expected: exit 2, first cause oom-killed
+# actual:   exit 2, first cause oom-killed
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/1 available, 1 updated
+No change for 10s. Most likely cause: The container ran out of memory and was killed [1 pod]
+  Evidence: container "app" was OOMKilled (exit code 137, memory limit 40Mi, restarts 1)
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-oom-killed-r2",
+  "summary": "0/1 available, 1 updated",
+  "elapsed_seconds": 92.1,
+  "causes": [
+    {
+      "code": "oom-killed",
+      "title": "The container ran out of memory and was killed",
+      "evidence": "container \"app\" was OOMKilled (exit code 137, memory limit 40Mi, restarts 3)",
+      "pods": [
+        "web-5494946d79-c4gzq"
+      ]
+    }
+  ]
+}
+
+

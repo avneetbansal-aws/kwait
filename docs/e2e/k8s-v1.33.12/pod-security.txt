@@ -5,7 +5,7 @@
 ## progress and explanations (stderr)
 [0s] deployment/web: 0/1 available, 0 updated
 No change for 10s. Most likely cause: Pod Security Admission rejected the pod
-  Evidence: pods "web-5ff6868874-jdq9n" is forbidden: violates PodSecurity "restricted:latest": privileged (container "app" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container "app" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (co...
+  Evidence: pods "web-5ff6868874-sgmv8" is forbidden: violates PodSecurity "restricted:latest": privileged (container "app" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container "app" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (co...
 
 ## result (stdout)
 {
@@ -15,12 +15,12 @@ No change for 10s. Most likely cause: Pod Security Admission rejected the pod
   "name": "web",
   "namespace": "kw-pod-security",
   "summary": "0/1 available, 0 updated",
-  "elapsed_seconds": 61.8,
+  "elapsed_seconds": 61.5,
   "causes": [
     {
       "code": "pod-security",
       "title": "Pod Security Admission rejected the pod",
-      "evidence": "pods \"web-5ff6868874-jdq9n\" is forbidden: violates PodSecurity \"restricted:latest\": privileged (container \"app\" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container \"app\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (co...",
+      "evidence": "pods \"web-5ff6868874-sgmv8\" is forbidden: violates PodSecurity \"restricted:latest\": privileged (container \"app\" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container \"app\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (co...",
       "pods": []
     }
   ]

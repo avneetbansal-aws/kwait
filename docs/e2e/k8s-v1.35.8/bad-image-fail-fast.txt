@@ -20,7 +20,7 @@
       "title": "The container image cannot be pulled",
       "evidence": "container \"app\" image \"nginx:does-not-exist\": rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist\": failed to resolve reference \"docker.io/library/nginx:does-not-exist\": docker.io/library/nginx:does-not-exist: not found",
       "pods": [
-        "web-5f65f47b7f-8v7ns"
+        "web-5f65f47b7f-vtzbs"
       ]
     }
   ]

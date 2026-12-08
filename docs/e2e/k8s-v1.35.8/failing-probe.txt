@@ -22,7 +22,7 @@ No change for 10s. Most likely cause: The readiness probe is failing [1 pod]
       "title": "The readiness probe is failing",
       "evidence": "container \"app\" (HTTP GET /nope on port 80): Readiness probe failed: HTTP probe failed with statuscode: 404",
       "pods": [
-        "web-8597f9d79d-78d8q"
+        "web-8597f9d79d-qkc8l"
       ]
     }
   ]

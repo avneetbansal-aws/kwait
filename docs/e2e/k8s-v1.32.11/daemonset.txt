@@ -4,7 +4,8 @@
 
 ## progress and explanations (stderr)
 [0s] daemonset/agent: 0/1 ready, 1 updated
-[2s] daemonset/agent: 1/1 ready, 1 updated
+[2s] daemonset/agent: 1/1 ready, 1 updated, checking that it stays ready for 10s
+[12s] daemonset/agent: 1/1 ready, 1 updated
 
 ## result (stdout)
 {
@@ -14,7 +15,7 @@
   "name": "agent",
   "namespace": "kw-daemonset",
   "summary": "1/1 ready, 1 updated",
-  "elapsed_seconds": 2.0,
+  "elapsed_seconds": 12.6,
   "causes": []
 }
 

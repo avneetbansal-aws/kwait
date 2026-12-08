@@ -1,4 +1,4 @@
-# Container exits with code 1
+# Container exits with code 1 (run 1 of 3)
 # expected: exit 2, first cause crash-loop
 # actual:   exit 2, first cause crash-loop
 
@@ -15,14 +15,14 @@ No change for 10s. Most likely cause: The container keeps crashing [1 pod]
   "name": "web",
   "namespace": "kw-crash-loop",
   "summary": "0/1 available, 1 updated",
-  "elapsed_seconds": 91.8,
+  "elapsed_seconds": 90.4,
   "causes": [
     {
       "code": "crash-loop",
       "title": "The container keeps crashing",
-      "evidence": "container \"app\" last exit: Error (exit code 1), restarts 4",
+      "evidence": "container \"app\" last exit: Error (exit code 1), restarts 3",
       "pods": [
-        "web-5566465dbd-d8sqc"
+        "web-5566465dbd-5jzch"
       ]
     }
   ]

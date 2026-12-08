@@ -5,7 +5,8 @@
 ## progress and explanations (stderr)
 [0s] statefulset/db: 0/2 ready, 1 updated
 [2s] statefulset/db: 1/2 ready, 2 updated
-[4s] statefulset/db: 2/2 ready, 2 updated
+[4s] statefulset/db: 2/2 ready, 2 updated, checking that it stays ready for 10s
+[14s] statefulset/db: 2/2 ready, 2 updated
 
 ## result (stdout)
 {
@@ -15,7 +16,7 @@
   "name": "db",
   "namespace": "kw-statefulset",
   "summary": "2/2 ready, 2 updated",
-  "elapsed_seconds": 4.1,
+  "elapsed_seconds": 14.6,
   "causes": []
 }
 

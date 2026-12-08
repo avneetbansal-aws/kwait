@@ -29,51 +29,51 @@ kubectl apply -f deploy.yaml
 kwait deployment/web -n shop --timeout 300 --fail-fast || exit 1
 ```
 
-**How it was tested.** Every scenario below was run on real kind clusters in GitHub Actions, on eight Kubernetes versions (1.30 to 1.37). The expected exit code and the expected first cause were written before the run, in `e2e/scenarios.py`. The Actual columns are the recorded results. Each scenario name links to the full recorded output (progress lines, explanation and JSON) for Kubernetes 1.33. Output for the other versions is in `docs/e2e/`.
+**How it was tested.** Every scenario below was run on real kind clusters in GitHub Actions, on eight Kubernetes versions (1.30 to 1.37). The expected exit code and the expected first cause were written before the run, in `e2e/scenarios.py`. The Actual columns are the recorded results. Each scenario name links to the full recorded output (progress lines, explanation and JSON) for the middle version of the matrix. Output for the other versions is in `docs/e2e/`.
 
 <!-- scenarios:start -->
-Scenarios that matched the expected result: 34 of 34 run on v1.30.13 (1 heavy skipped), 34 of 34 run on v1.31.14 (1 heavy skipped), 34 of 34 run on v1.32.11 (1 heavy skipped), 34 of 34 run on v1.33.12 (1 heavy skipped), 35 of 35 run on v1.34.11, 34 of 34 run on v1.35.8 (1 heavy skipped). kubectl client v1.35.0.
+Scenarios that matched the expected result: 34 of 34 run on v1.30.13 (1 heavy skipped), 34 of 34 run on v1.31.14 (1 heavy skipped), 34 of 34 run on v1.32.11 (1 heavy skipped), 34 of 34 run on v1.33.12 (1 heavy skipped), 35 of 35 run on v1.34.11, 34 of 34 run on v1.35.8 (1 heavy skipped), 34 of 34 run on v1.36.4 (1 heavy skipped), 34 of 34 run on v1.37.0 (1 heavy skipped). kubectl client v1.35.0.
 
-| Scenario | Expected (exit code, first cause) | Actual on v1.30.13 | Actual on v1.31.14 | Actual on v1.32.11 | Actual on v1.33.12 | Actual on v1.34.11 | Actual on v1.35.8 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| [Healthy Deployment, 2 replicas](docs/e2e/k8s-v1.33.12/healthy.txt) | 0, - | match | match | match | match | match | match |
-| [Readiness probe passes after an 8 second delay](docs/e2e/k8s-v1.33.12/slow-start.txt) | 0, - | match | match | match | match | match | match |
-| [Image tag does not exist](docs/e2e/k8s-v1.33.12/bad-image.txt) | 2, image-pull | match | match | match | match | match | match |
-| [Image tag does not exist, with --fail-fast](docs/e2e/k8s-v1.33.12/bad-image-fail-fast.txt) | 1, image-pull | match | match | match | match | match | match |
-| [Container exits with code 1](docs/e2e/k8s-v1.33.12/crash-loop.txt) | 2, crash-loop | match | match | match | match | match | match |
-| [Container allocates 200 MiB with a 40 MiB limit](docs/e2e/k8s-v1.33.12/oom-killed.txt) | 2, oom-killed | match | match | match | match | match | match |
-| [Environment variable reads a Secret that does not exist](docs/e2e/k8s-v1.33.12/missing-secret.txt) | 2, config-error | match | match | match | match | match | match |
-| [Readiness probe path returns 404](docs/e2e/k8s-v1.33.12/failing-probe.txt) | 2, probe-failing | match | match | match | match | match | match |
-| [Pod requests 1000 CPUs](docs/e2e/k8s-v1.33.12/cpu-too-big.txt) | 2, insufficient-resources | match | match | match | match | match | match |
-| [Every node has a taint the pod does not tolerate](docs/e2e/k8s-v1.33.12/taint.txt) | 2, taints | match | match | match | match | match | match |
-| [Node selector matches no node](docs/e2e/k8s-v1.33.12/node-selector.txt) | 2, affinity | match | match | match | match | match | match |
-| [PersistentVolumeClaim names a storage class that does not exist](docs/e2e/k8s-v1.33.12/unbound-pvc.txt) | 2, pvc-unbound | match | match | match | match | match | match |
-| [ResourceQuota allows 1 pod, Deployment wants 3](docs/e2e/k8s-v1.33.12/quota.txt) | 2, quota-exceeded | match | match | match | match | match | match |
-| [Privileged pod in a namespace that enforces the restricted profile](docs/e2e/k8s-v1.33.12/pod-security.txt) | 2, pod-security | match | match | match | match | match | match |
-| [ValidatingAdmissionPolicy denies every pod in the namespace](docs/e2e/k8s-v1.33.12/admission-policy.txt) | 2, policy-denied | match | match | match | match | match | match |
-| [Healthy Deployment, then an update to an image that does not exist](docs/e2e/k8s-v1.33.12/bad-rollout.txt) | 2, image-pull | match | match | match | match | match | match |
-| [Init container exits with code 1](docs/e2e/k8s-v1.33.12/init-crash.txt) | 2, crash-loop | match | match | match | match | match | match |
-| [Two containers: one cannot pull its image, the other crashes](docs/e2e/k8s-v1.33.12/two-faults.txt) | 2, image-pull | match | match | match | match | match | match |
-| [Read-only identity that cannot read events, bad image](docs/e2e/k8s-v1.33.12/rbac-no-events.txt) | 2, image-pull | match | match | match | match | match | match |
-| [Read-only identity that cannot read pods, bad image](docs/e2e/k8s-v1.33.12/rbac-no-pods.txt) | 2, - | match | match | match | match | match | match |
-| [Job that exits 0](docs/e2e/k8s-v1.33.12/job-success.txt) | 0, - | match | match | match | match | match | match |
-| [Job that exits 1 with backoffLimit 0](docs/e2e/k8s-v1.33.12/job-failure.txt) | 1, job-failed | match | match | match | match | match | match |
-| [StatefulSet, 2 replicas](docs/e2e/k8s-v1.33.12/statefulset.txt) | 0, - | match | match | match | match | match | match |
-| [DaemonSet on every node](docs/e2e/k8s-v1.33.12/daemonset.txt) | 0, - | match | match | match | match | match | match |
-| [cert-manager Certificate that names an Issuer that does not exist](docs/e2e/k8s-v1.33.12/custom-resource.txt) | 2, condition-false | match | match | match | match | match | match |
-| [Healthy Deployment behind a Service, with --endpoints](docs/e2e/k8s-v1.33.12/endpoints-present.txt) | 0, - | match | match | match | match | match | match |
-| [Simulated LLM server that completes at once](docs/e2e/k8s-v1.33.12/llm-sim-healthy.txt) | 0, - | match | match | match | match | match | match |
-| [Pod is Ready at once, /v1/models works, completions fail for the first 45 seconds](docs/e2e/k8s-v1.33.12/llm-sim-warmup.txt) | 0, - | match | match | match | match | match | match |
-| [Pod is Ready, models are listed, completions never work](docs/e2e/k8s-v1.33.12/llm-sim-stuck.txt) | 2, llm-loading | match | match | match | match | match | match |
-| [Pod is Ready, the server lists no model](docs/e2e/k8s-v1.33.12/llm-sim-no-model.txt) | 2, llm-model-missing | match | match | match | match | match | match |
-| [Server needs an API key and none is given, with --fail-fast](docs/e2e/k8s-v1.33.12/llm-sim-auth-missing.txt) | 1, llm-auth | match | match | match | match | match | match |
-| [Server needs an API key and it is given through --api-key-env](docs/e2e/k8s-v1.33.12/llm-sim-auth-ok.txt) | 0, - | match | match | match | match | match | match |
-| [Real Ollama server on CPU (smollm2:135m), model pulled while the Pod becomes Ready](docs/e2e/k8s-v1.33.12/llm-ollama-real.txt) | 0, - | skipped | skipped | skipped | skipped | match | skipped |
-| [Resource does not exist](docs/e2e/k8s-v1.33.12/not-found.txt) | 3, - | match | match | match | match | match | match |
-| [kubectl is not on the PATH](docs/e2e/k8s-v1.33.12/kubectl-missing.txt) | 3, - | match | match | match | match | match | match |
+| Scenario | Expected (exit code, first cause) | Actual on v1.30.13 | Actual on v1.31.14 | Actual on v1.32.11 | Actual on v1.33.12 | Actual on v1.34.11 | Actual on v1.35.8 | Actual on v1.36.4 | Actual on v1.37.0 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [Healthy Deployment, 2 replicas](docs/e2e/k8s-v1.34.11/healthy.txt) | 0, - | match | match | match | match | match | match | match | match |
+| [Readiness probe passes after an 8 second delay](docs/e2e/k8s-v1.34.11/slow-start.txt) | 0, - | match | match | match | match | match | match | match | match |
+| [Image tag does not exist](docs/e2e/k8s-v1.34.11/bad-image.txt) | 2, image-pull | match | match | match | match | match | match | match | match |
+| [Image tag does not exist, with --fail-fast](docs/e2e/k8s-v1.34.11/bad-image-fail-fast.txt) | 1, image-pull | match | match | match | match | match | match | match | match |
+| [Container exits with code 1](docs/e2e/k8s-v1.34.11/crash-loop.txt) | 2, crash-loop | match (3 of 3 runs) | match (3 of 3 runs) | match (3 of 3 runs) | match (3 of 3 runs) | match (3 of 3 runs) | match (3 of 3 runs) | match (3 of 3 runs) | match (3 of 3 runs) |
+| [Container allocates 200 MiB with a 40 MiB limit](docs/e2e/k8s-v1.34.11/oom-killed.txt) | 2, oom-killed | match (3 of 3 runs) | match (3 of 3 runs) | match (3 of 3 runs) | match (3 of 3 runs) | match (3 of 3 runs) | match (3 of 3 runs) | match (3 of 3 runs) | match (3 of 3 runs) |
+| [Environment variable reads a Secret that does not exist](docs/e2e/k8s-v1.34.11/missing-secret.txt) | 2, config-error | match | match | match | match | match | match | match | match |
+| [Readiness probe path returns 404](docs/e2e/k8s-v1.34.11/failing-probe.txt) | 2, probe-failing | match | match | match | match | match | match | match | match |
+| [Pod requests 1000 CPUs](docs/e2e/k8s-v1.34.11/cpu-too-big.txt) | 2, insufficient-resources | match | match | match | match | match | match | match | match |
+| [Every node has a taint the pod does not tolerate](docs/e2e/k8s-v1.34.11/taint.txt) | 2, taints | match | match | match | match | match | match | match | match |
+| [Node selector matches no node](docs/e2e/k8s-v1.34.11/node-selector.txt) | 2, affinity | match | match | match | match | match | match | match | match |
+| [PersistentVolumeClaim names a storage class that does not exist](docs/e2e/k8s-v1.34.11/unbound-pvc.txt) | 2, pvc-unbound | match | match | match | match | match | match | match | match |
+| [ResourceQuota allows 1 pod, Deployment wants 3](docs/e2e/k8s-v1.34.11/quota.txt) | 2, quota-exceeded | match | match | match | match | match | match | match | match |
+| [Privileged pod in a namespace that enforces the restricted profile](docs/e2e/k8s-v1.34.11/pod-security.txt) | 2, pod-security | match | match | match | match | match | match | match | match |
+| [ValidatingAdmissionPolicy denies every pod in the namespace](docs/e2e/k8s-v1.34.11/admission-policy.txt) | 2, policy-denied | match | match | match | match | match | match | match | match |
+| [Healthy Deployment, then an update to an image that does not exist](docs/e2e/k8s-v1.34.11/bad-rollout.txt) | 2, image-pull | match | match | match | match | match | match | match | match |
+| [Init container exits with code 1](docs/e2e/k8s-v1.34.11/init-crash.txt) | 2, crash-loop | match (3 of 3 runs) | match (3 of 3 runs) | match (3 of 3 runs) | match (3 of 3 runs) | match (3 of 3 runs) | match (3 of 3 runs) | match (3 of 3 runs) | match (3 of 3 runs) |
+| [Two containers: one cannot pull its image, the other crashes](docs/e2e/k8s-v1.34.11/two-faults.txt) | 2, image-pull | match | match | match | match | match | match | match | match |
+| [Read-only identity that cannot read events, bad image](docs/e2e/k8s-v1.34.11/rbac-no-events.txt) | 2, image-pull | match | match | match | match | match | match | match | match |
+| [Read-only identity that cannot read pods, bad image](docs/e2e/k8s-v1.34.11/rbac-no-pods.txt) | 2, - | match | match | match | match | match | match | match | match |
+| [Job that exits 0](docs/e2e/k8s-v1.34.11/job-success.txt) | 0, - | match | match | match | match | match | match | match | match |
+| [Job that exits 1 with backoffLimit 0](docs/e2e/k8s-v1.34.11/job-failure.txt) | 1, job-failed | match | match | match | match | match | match | match | match |
+| [StatefulSet, 2 replicas](docs/e2e/k8s-v1.34.11/statefulset.txt) | 0, - | match | match | match | match | match | match | match | match |
+| [DaemonSet on every node](docs/e2e/k8s-v1.34.11/daemonset.txt) | 0, - | match | match | match | match | match | match | match | match |
+| [cert-manager Certificate that names an Issuer that does not exist](docs/e2e/k8s-v1.34.11/custom-resource.txt) | 2, condition-false | match | match | match | match | match | match | match | match |
+| [Healthy Deployment behind a Service, with --endpoints](docs/e2e/k8s-v1.34.11/endpoints-present.txt) | 0, - | match | match | match | match | match | match | match | match |
+| [Simulated LLM server that completes at once](docs/e2e/k8s-v1.34.11/llm-sim-healthy.txt) | 0, - | match | match | match | match | match | match | match | match |
+| [Pod is Ready at once, /v1/models works, completions fail for the first 45 seconds](docs/e2e/k8s-v1.34.11/llm-sim-warmup.txt) | 0, - | match | match | match | match | match | match | match | match |
+| [Pod is Ready, models are listed, completions never work](docs/e2e/k8s-v1.34.11/llm-sim-stuck.txt) | 2, llm-loading | match | match | match | match | match | match | match | match |
+| [Pod is Ready, the server lists no model](docs/e2e/k8s-v1.34.11/llm-sim-no-model.txt) | 2, llm-model-missing | match | match | match | match | match | match | match | match |
+| [Server needs an API key and none is given, with --fail-fast](docs/e2e/k8s-v1.34.11/llm-sim-auth-missing.txt) | 1, llm-auth | match | match | match | match | match | match | match | match |
+| [Server needs an API key and it is given through --api-key-env](docs/e2e/k8s-v1.34.11/llm-sim-auth-ok.txt) | 0, - | match | match | match | match | match | match | match | match |
+| [Real Ollama server on CPU (smollm2:135m), model pulled while the Pod becomes Ready](docs/e2e/k8s-v1.34.11/llm-ollama-real.txt) | 0, - | skipped | skipped | skipped | skipped | match | skipped | skipped | skipped |
+| [Resource does not exist](docs/e2e/k8s-v1.34.11/not-found.txt) | 3, - | match | match | match | match | match | match | match | match |
+| [kubectl is not on the PATH](docs/e2e/k8s-v1.34.11/kubectl-missing.txt) | 3, - | match | match | match | match | match | match | match | match |
 <!-- scenarios:end -->
 
-**What the runs found.** The first run of 23 scenarios matched 22 on two versions and 23 on the third. The mismatch was a race in the test harness: a ValidatingAdmissionPolicy had not taken effect when the Deployment was created. Reading the recorded output also showed a defect that the expected values did not catch. The Pod Security case listed the same cause eleven times, once for every pod name. Both are fixed, and a unit test covers the repeated listing. After five scenarios were added (rollout to a bad image, failing init container, two faults in one pod, two limited-permission identities) and the matrix grew to six versions, one scenario failed on Kubernetes 1.33: the out-of-memory case was reported as a plain crash, because the pod's last state said "Error" with exit code 137 instead of "OOMKilled". The tool now reports exit code 137 with a memory limit as a likely out-of-memory kill. The final run of the 28 scenarios matched on all six versions. The LLM scenarios were added in a later run. For the real Ollama scenario, the first expectation was a gap of at least 5 seconds between Pod Ready and the first completion. The run showed 1.8 seconds, so that expectation was wrong and was changed to "completes", and the rerun matched. Each version has one run, not repeated runs, so timing and rare races are not measured.
+**What the runs found.** The first run of 23 scenarios matched 22 on two versions and 23 on the third. The mismatch was a race in the test harness: a ValidatingAdmissionPolicy had not taken effect when the Deployment was created. Reading the recorded output also showed a defect that the expected values did not catch. The Pod Security case listed the same cause eleven times, once for every pod name. Both are fixed, and a unit test covers the repeated listing. After five scenarios were added (rollout to a bad image, failing init container, two faults in one pod, two limited-permission identities) and the matrix grew to six versions, one scenario failed on Kubernetes 1.33: the out-of-memory case was reported as a plain crash, because the pod's last state said "Error" with exit code 137 instead of "OOMKilled". The tool now reports exit code 137 with a memory limit as a likely out-of-memory kill. The final run of the 28 scenarios matched on all six versions. The first run of 0.1.2 also found a defect in the test harness: each repeat of a scenario reused the namespace while the previous one was still being deleted, so runs 2 and 3 lost their Deployment and ended with exit code 3. Each repeat now gets its own namespace, and the next run matched every scenario, every repeat, on all eight versions. The LLM scenarios were added in a later run. For the real Ollama scenario, the first expectation was a gap of at least 5 seconds between Pod Ready and the first completion. The run showed 1.8 seconds, so that expectation was wrong and was changed to "completes", and the rerun matched. Each version has one run, not repeated runs, so timing and rare races are not measured.
 
 **Runs on a managed cluster and newer kind versions.** These runs were made outside GitHub Actions, on an existing non-production EKS Auto Mode cluster with two nodes (Kubernetes v1.36.5, kubectl client v1.34.1) and on kind v1.37.0. The taint scenario was not run on EKS, because it taints every node. The custom resource scenario was skipped on EKS, because that cluster has no cert-manager and the runner skips a scenario whose CRD is missing. The recorded output files will be added under `docs/e2e/` when they are copied over.
 

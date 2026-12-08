@@ -15,14 +15,14 @@ No change for 10s. Most likely cause: No node has enough cpu for this pod [1 pod
   "name": "web",
   "namespace": "kw-cpu-too-big",
   "summary": "0/1 available, 1 updated",
-  "elapsed_seconds": 45.3,
+  "elapsed_seconds": 45.2,
   "causes": [
     {
       "code": "insufficient-resources",
       "title": "No node has enough cpu for this pod",
       "evidence": "0/1 nodes are available: 1 Insufficient cpu",
       "pods": [
-        "web-57c6d98948-4t5vg"
+        "web-57c6d98948-7v8vk"
       ]
     }
   ]

@@ -1,0 +1,21 @@
+# Job that exits 0
+# expected: exit 0, first cause None
+# actual:   exit 0, first cause None
+
+## progress and explanations (stderr)
+[0s] job/task: 0/1 succeeded, 1 active
+[4s] job/task: job complete
+
+## result (stdout)
+{
+  "outcome": "ready",
+  "exit_code": 0,
+  "kind": "Job",
+  "name": "task",
+  "namespace": "kw-job-success",
+  "summary": "job complete",
+  "elapsed_seconds": 4.2,
+  "causes": []
+}
+
+

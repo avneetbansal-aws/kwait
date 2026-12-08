@@ -1,0 +1,31 @@
+# Container exits with code 1 (run 2 of 3)
+# expected: exit 2, first cause crash-loop
+# actual:   exit 2, first cause crash-loop
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/1 available, 1 updated
+No change for 10s. Most likely cause: The container keeps crashing [1 pod]
+  Evidence: container "app" last exit: Error (exit code 1), restarts 1
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-crash-loop-r2",
+  "summary": "0/1 available, 1 updated",
+  "elapsed_seconds": 90.3,
+  "causes": [
+    {
+      "code": "crash-loop",
+      "title": "The container keeps crashing",
+      "evidence": "container \"app\" last exit: Error (exit code 1), restarts 3",
+      "pods": [
+        "web-7fb5684f6-vkvln"
+      ]
+    }
+  ]
+}
+
+

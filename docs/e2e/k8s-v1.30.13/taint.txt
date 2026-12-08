@@ -15,14 +15,14 @@ No change for 10s. Most likely cause: Every node that fits is tainted and the po
   "name": "web",
   "namespace": "kw-taint",
   "summary": "0/1 available, 1 updated",
-  "elapsed_seconds": 47.0,
+  "elapsed_seconds": 45.6,
   "causes": [
     {
       "code": "taints",
       "title": "Every node that fits is tainted and the pod does not tolerate the taint",
       "evidence": "0/1 nodes are available: 1 node(s) had untolerated taint {kwait-test: true}",
       "pods": [
-        "web-785c958d45-889bn"
+        "web-785c958d45-hdrq9"
       ]
     }
   ]

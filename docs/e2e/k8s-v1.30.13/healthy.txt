@@ -4,7 +4,8 @@
 
 ## progress and explanations (stderr)
 [0s] deployment/web: 0/2 available, 2 updated
-[6s] deployment/web: 2/2 available, 2 updated
+[4s] deployment/web: 2/2 available, 2 updated, checking that it stays ready for 10s
+[14s] deployment/web: 2/2 available, 2 updated
 
 ## result (stdout)
 {
@@ -14,7 +15,7 @@
   "name": "web",
   "namespace": "kw-healthy",
   "summary": "2/2 available, 2 updated",
-  "elapsed_seconds": 6.1,
+  "elapsed_seconds": 14.8,
   "causes": []
 }
 

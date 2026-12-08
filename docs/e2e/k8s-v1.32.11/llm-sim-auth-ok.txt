@@ -4,7 +4,8 @@
 
 ## progress and explanations (stderr)
 [0s] deployment/llm: 0/1 available, 1 updated
-[2s] deployment/llm: 1/1 available, 1 updated, LLM completion ok (sim-model)
+[2s] deployment/llm: 1/1 available, 1 updated, LLM completion ok (sim-model), checking that it stays ready for 10s
+[13s] deployment/llm: 1/1 available, 1 updated, LLM completion ok (sim-model)
 
 ## result (stdout)
 {
@@ -14,16 +15,16 @@
   "name": "llm",
   "namespace": "kw-llm-sim-auth-ok",
   "summary": "1/1 available, 1 updated, LLM completion ok (sim-model)",
-  "elapsed_seconds": 2.0,
+  "elapsed_seconds": 13.7,
   "causes": [],
   "llm": {
-    "base_url": "http://127.0.0.1:51463/v1",
+    "base_url": "http://127.0.0.1:44795/v1",
     "model": "sim-model",
     "highest_rung_passed": "completion",
     "kubernetes_ready_at_seconds": 2.0,
-    "first_completion_at_seconds": 3.1,
-    "gap_seconds": 1.1,
-    "attempts": 1,
+    "first_completion_at_seconds": 13.7,
+    "gap_seconds": 11.6,
+    "attempts": 6,
     "completion_sample": "ready"
   }
 }

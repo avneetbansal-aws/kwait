@@ -1,0 +1,19 @@
+# kubectl is not on the PATH
+# expected: exit 3, first cause None
+# actual:   exit 3, first cause None
+
+## progress and explanations (stderr)
+
+## result (stdout)
+{
+  "outcome": "error",
+  "exit_code": 3,
+  "kind": "",
+  "name": "",
+  "namespace": "kw-kubectl-missing",
+  "summary": "kubectl was not found on PATH",
+  "elapsed_seconds": 0.0,
+  "causes": []
+}
+
+
