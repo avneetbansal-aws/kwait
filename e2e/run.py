@@ -51,6 +51,10 @@ def run_scenario(sc, out_dir):
             if applied.returncode != 0:
                 return {"error": "apply failed: " + applied.stderr.strip()}
             time.sleep(sc.get("settle", 0))
+            if sc.get("manifest_late"):
+                late = sh(f"kubectl -n {ns} apply -f -", input_text=sc["manifest_late"].replace("{ns}", ns))
+                if late.returncode != 0:
+                    return {"error": "apply failed: " + late.stderr.strip()}
         env = dict(os.environ)
         env.update(sc.get("env", {}))
         cmd = [sys.executable, "-m", "kwait", sc["resource"], "-n", ns, "--json", "--timeout", str(sc["timeout"]),

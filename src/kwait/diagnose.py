@@ -180,6 +180,9 @@ def _gate_causes(pod: dict) -> list:
     return out
 
 
+CREATE_FAILURE_CODES = {"quota-exceeded", "webhook-denied", "policy-denied", "pod-security", "create-failed"}
+
+
 def _create_failure_causes(owner: dict, replicasets: list, events: list) -> list:
     messages = []
     for rs in replicasets:
@@ -193,6 +196,7 @@ def _create_failure_causes(owner: dict, replicasets: list, events: list) -> list
             messages.append(ev.get("message", ""))
     causes = []
     for msg in messages:
+        msg = msg.removeprefix("Error creating: ")
         low = msg.lower()
         if "exceeded quota" in low:
             causes.append(Cause("quota-exceeded", "A ResourceQuota blocks creating pods", _clip(msg)))
@@ -284,7 +288,7 @@ def diagnose(kube: Kube, obj: dict, namespace: str, check_endpoints: bool = Fals
 
     merged = {}
     for cause in causes:
-        key = (cause.code, cause.title, cause.evidence)
+        key = (cause.code, cause.title) if cause.code in CREATE_FAILURE_CODES else (cause.code, cause.title, cause.evidence)
         if key in merged:
             merged[key].pods += [p for p in cause.pods if p not in merged[key].pods]
             merged[key].weight += cause.weight

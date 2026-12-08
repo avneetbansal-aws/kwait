@@ -267,3 +267,11 @@ def test_validating_admission_policy_denial():
     ev = [event("web-abc", "FailedCreate", msg, kind="ReplicaSet")]
     c = top(Cluster(deployment(), rs=[replicaset()], events=ev), deployment(available=0))[0]
     assert c.code == "policy-denied" and "not allowed" in c.evidence
+
+
+def test_same_create_failure_for_many_pods_is_reported_once():
+    msgs = [f'Error creating: pods "web-{i}" is forbidden: violates PodSecurity "restricted:latest": privileged' for i in range(5)]
+    ev = [event('web-abc', 'FailedCreate', m, kind='ReplicaSet') for m in msgs]
+    causes = top(Cluster(deployment(), rs=[replicaset()], events=ev), deployment(available=0))
+    assert [c.code for c in causes] == ['pod-security']
+    assert not causes[0].evidence.startswith('Error creating')

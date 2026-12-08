@@ -134,8 +134,8 @@ spec:
   validationActions: [Deny]
   matchResources:
     namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: "{ns}"}}
-""" + "---" + deployment("web"), post=["kubectl delete validatingadmissionpolicybinding,validatingadmissionpolicy kwait-deny-{ns} --ignore-not-found"],
-         resource="deployment/web", timeout=60, expect_exit=2, expect_cause="policy-denied", settle=5),
+""", manifest_late=deployment("web"), post=["kubectl delete validatingadmissionpolicybinding,validatingadmissionpolicy kwait-deny-{ns} --ignore-not-found"],
+         resource="deployment/web", timeout=60, expect_exit=2, expect_cause="policy-denied", settle=15),
     dict(id="job-success", title="Job that exits 0", kind="workload", manifest=job("task", "echo ok"),
          resource="job/task", timeout=90, expect_exit=0, expect_cause=None),
     dict(id="job-failure", title="Job that exits 1 with backoffLimit 0", kind="workload",
