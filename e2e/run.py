@@ -59,8 +59,9 @@ def crd_present(name):
     return sh(f"kubectl get crd {name}").returncode == 0
 
 
-def run_scenario(sc, out_dir):
-    ns = "kw-" + sc["id"]
+def run_scenario(sc, out_dir, attempt=1):
+    # Each repeat gets its own namespace, because deleting the previous one finishes in the background.
+    ns = "kw-" + sc["id"] + ("" if attempt == 1 else f"-r{attempt}")
     steps = []
     try:
         if sc["manifest"]:
@@ -153,7 +154,7 @@ def main():
         repeat = int(sc.get("repeat", 1))
         runs = []
         for attempt in range(1, repeat + 1):
-            res = run_scenario(sc, out)
+            res = run_scenario(sc, out, attempt)
             ok, err = judge(sc, res)
             runs.append((res, ok, err))
             causes = (res.get("data") or {}).get("causes") or []
