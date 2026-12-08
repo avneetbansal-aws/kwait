@@ -8,12 +8,13 @@ from typing import Callable, Optional
 
 from .diagnose import Cause, diagnose, endpoint_problems
 from .kube import Kube, KubectlError
+from .llm import LlmConfig, LlmReport, PortForward, api_base, probe as llm_probe_default
 from .status import ENDPOINT_KINDS, FAILED, PROGRESSING, READY, evaluate
 
 EXIT_READY, EXIT_FAILED, EXIT_TIMEOUT, EXIT_ERROR = 0, 1, 2, 3
 
 # Causes that will not fix themselves. Used only with --fail-fast.
-TERMINAL_CODES = {"image-pull", "config-error", "quota-exceeded", "webhook-denied", "policy-denied", "pod-security", "oom-killed"}
+TERMINAL_CODES = {"llm-auth", "image-pull", "config-error", "quota-exceeded", "webhook-denied", "policy-denied", "pod-security", "oom-killed"}
 
 
 @dataclass
@@ -26,9 +27,10 @@ class Result:
     summary: str = ""
     elapsed: float = 0.0
     causes: list = field(default_factory=list)
+    llm: Optional[LlmReport] = None
 
     def as_dict(self) -> dict:
-        return {
+        data = {
             "outcome": self.outcome,
             "exit_code": self.exit_code,
             "kind": self.kind,
@@ -38,6 +40,9 @@ class Result:
             "elapsed_seconds": round(self.elapsed, 1),
             "causes": [c.as_dict() for c in self.causes],
         }
+        if self.llm is not None:
+            data["llm"] = self.llm.as_dict()
+        return data
 
 
 def format_causes(causes: list, limit: int = 3) -> str:
@@ -67,12 +72,29 @@ def wait(
     report: Callable[[str], None] = lambda text: None,
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
+    llm: Optional[LlmConfig] = None,
+    llm_probe: Callable = llm_probe_default,
+    forward_factory: Callable = PortForward,
+    context: Optional[str] = None,
 ) -> Result:
+    forward_holder: list = []
+    try:
+        return _wait(kube, resource, namespace, timeout, interval, stall, endpoints, fail_fast, progress, report,
+                     clock, sleep, llm, llm_probe, forward_factory, context, forward_holder)
+    finally:
+        if forward_holder:
+            forward_holder[0].stop()
+
+
+def _wait(kube, resource, namespace, timeout, interval, stall, endpoints, fail_fast, progress, report,
+          clock, sleep, llm, llm_probe, forward_factory, context, forward_holder) -> Result:
+    llm_report = LlmReport() if llm else None
+    llm_causes: list = []
     start = clock()
     last_key: Optional[str] = None
     last_change = start
     diagnosed_key: Optional[str] = None
-    result = Result("error", EXIT_ERROR, namespace=namespace)
+    result = Result("error", EXIT_ERROR, namespace=namespace, llm=llm_report)
     obj: dict = {}
 
     while True:
@@ -97,6 +119,36 @@ def wait(
                 state = PROGRESSING
                 summary += ", no ready endpoints for Service " + ", ".join(s for s, _ in missing)
 
+        llm_causes = []
+        if llm and state == READY:
+            if llm_report.ready_at is None:
+                llm_report.ready_at = elapsed
+            base = api_base(llm.url) if llm.url else ""
+            if llm.service:
+                if not forward_holder:
+                    forward_holder.append(forward_factory(llm.service, namespace, context))
+                    forward_holder[0].start()
+                else:
+                    forward_holder[0].ensure()
+                base = api_base(forward_holder[0].url())
+            rung = llm_probe(llm, base)
+            llm_report.attempts += 1
+            llm_report.base_url = base
+            if rung.model:
+                llm_report.model = rung.model
+            if rung.ok:
+                llm_report.reached = "completion"
+                llm_report.completion_at = clock() - start
+                llm_report.sample = rung.sample
+                summary += f", LLM completion ok ({rung.model})"
+            else:
+                llm_report.reached = {"connect": "none", "models": "connect", "completion": "models"}[rung.stage]
+                state = PROGRESSING
+                llm_causes = [rung.cause] if rung.cause else []
+                summary += f", LLM {rung.stage} failing ({rung.detail})"
+                if llm.service and rung.stage == "connect" and forward_holder:
+                    forward_holder[0].ensure(force=True)
+
         label = f"{kind.lower()}/{name}"
         key = f"{state}|{summary}"
         if key != last_key:
@@ -114,9 +166,15 @@ def wait(
             result.causes = diagnose(kube, obj, namespace, endpoints, pods_ready)
             return result
 
+        def causes_now() -> list:
+            found = list(llm_causes)
+            if not llm_causes or not pods_ready:
+                found += diagnose(kube, obj, namespace, endpoints, pods_ready)
+            return sorted(found, key=lambda c: (c.rank, -c.weight))
+
         stalled = clock() - last_change >= stall and diagnosed_key != key
         if stalled or (fail_fast and diagnosed_key != key and elapsed >= interval):
-            causes = diagnose(kube, obj, namespace, endpoints, pods_ready)
+            causes = causes_now()
             if fail_fast and causes and causes[0].code in TERMINAL_CODES:
                 result.outcome, result.exit_code, result.causes = "failed", EXIT_FAILED, causes
                 return result
@@ -126,7 +184,7 @@ def wait(
 
         if clock() - start >= timeout:
             result.outcome, result.exit_code = "timeout", EXIT_TIMEOUT
-            result.causes = diagnose(kube, obj, namespace, endpoints, pods_ready)
+            result.causes = causes_now()
             return result
 
         sleep(interval)

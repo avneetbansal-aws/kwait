@@ -31,7 +31,9 @@ jobs:
         id: run
         run: |
           tag="${{ matrix.node_image }}"
-          python e2e/run.py --allow-disruptive --out "docs/e2e/k8s-${tag##*:}"
+          heavy=""
+          case "$tag" in *v1.34.11) heavy="--heavy" ;; esac
+          python e2e/run.py --allow-disruptive $heavy --out "docs/e2e/k8s-${tag##*:}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

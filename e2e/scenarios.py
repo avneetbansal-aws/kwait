@@ -50,6 +50,115 @@ spec:
 """
 
 
+SIM_SERVER = '''
+import json, os, time, http.server
+START = time.time()
+WARM = float(os.environ.get("WARMUP", "0"))
+MODE = os.environ.get("MODE", "ok")
+KEY = os.environ.get("KEY", "")
+
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+    def send_json(self, code, body):
+        raw = json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+    def authorized(self):
+        if KEY and self.headers.get("Authorization") != "Bearer " + KEY:
+            self.send_json(401, {"error": {"message": "Invalid API key"}})
+            return False
+        return True
+    def do_GET(self):
+        if self.path == "/health":
+            return self.send_json(200, {})
+        if self.path == "/v1/models" and self.authorized():
+            data = [] if MODE == "nomodel" else [{"id": "sim-model"}]
+            return self.send_json(200, {"object": "list", "data": data})
+    def do_POST(self):
+        n = int(self.headers.get("Content-Length", 0))
+        self.rfile.read(n)
+        if not self.authorized():
+            return
+        if MODE == "stuck" or time.time() - START < WARM:
+            return self.send_json(503, {"error": {"message": "Model is loading"}})
+        self.send_json(200, {"choices": [{"message": {"role": "assistant", "content": "ready"}}]})
+
+http.server.ThreadingHTTPServer(("0.0.0.0", 8000), H).serve_forever()
+'''
+
+
+def sim_llm(warmup=0, mode="ok", key=""):
+    """A simulated OpenAI-compatible server. /health and the pod probe are always healthy, like a server that is up but not warm."""
+    script = "".join("    " + line + "\n" if line else "\n" for line in SIM_SERVER.strip("\n").split("\n"))
+    return f"""
+apiVersion: v1
+kind: ConfigMap
+metadata: {{name: sim}}
+data:
+  server.py: |
+{script}---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {{name: llm}}
+spec:
+  replicas: 1
+  selector: {{matchLabels: {{app: llm}}}}
+  template:
+    metadata: {{labels: {{app: llm}}}}
+    spec:
+      containers:
+      - name: server
+        image: python:3.12-alpine
+        command: ["python", "/app/server.py"]
+        env:
+        - {{name: WARMUP, value: "{warmup}"}}
+        - {{name: MODE, value: "{mode}"}}
+        - {{name: KEY, value: "{key}"}}
+        ports: [{{containerPort: 8000}}]
+        readinessProbe: {{httpGet: {{path: /health, port: 8000}}, periodSeconds: 2}}
+        volumeMounts: [{{name: app, mountPath: /app}}]
+      volumes: [{{name: app, configMap: {{name: sim}}}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {{name: llm}}
+spec:
+  selector: {{app: llm}}
+  ports: [{{port: 8000}}]
+"""
+
+
+OLLAMA = """
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: llm}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: llm}}
+  template:
+    metadata: {labels: {app: llm}}
+    spec:
+      containers:
+      - name: ollama
+        image: ollama/ollama:0.40.21
+        command: ["sh", "-c", "ollama serve & until ollama list >/dev/null 2>&1; do sleep 1; done; ollama pull smollm2:135m; wait"]
+        ports: [{containerPort: 11434}]
+        readinessProbe: {httpGet: {path: /, port: 11434}, periodSeconds: 2}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: llm}
+spec:
+  selector: {app: llm}
+  ports: [{port: 11434}]
+"""
+
+LLM = ["--llm-service"]
+
 SCENARIOS = [
     dict(id="healthy", title="Healthy Deployment, 2 replicas", kind="baseline",
          manifest=deployment("web", replicas=2), resource="deployment/web", timeout=120,
@@ -206,7 +315,26 @@ spec:
   selector: {app: web}
   ports: [{port: 80}]
 """, resource="deployment/web", args=["--endpoints"], timeout=120, expect_exit=0, expect_cause=None),
-    dict(id="not-found", title="Resource does not exist", kind="error", manifest="",
+    dict(id="llm-sim-healthy", title="Simulated LLM server that completes at once", kind="llm", manifest=sim_llm(), resource="deployment/llm",
+         args=LLM + ["svc/llm:8000"], timeout=120, expect_exit=0, expect_cause=None, expect_max_gap=15),
+    dict(id="llm-sim-warmup", title="Pod is Ready at once, /v1/models works, completions fail for the first 45 seconds", kind="llm",
+         manifest=sim_llm(warmup=45), resource="deployment/llm", args=LLM + ["svc/llm:8000"], timeout=180,
+         expect_exit=0, expect_cause=None, expect_min_gap=20),
+    dict(id="llm-sim-stuck", title="Pod is Ready, models are listed, completions never work", kind="llm",
+         manifest=sim_llm(mode="stuck"), resource="deployment/llm", args=LLM + ["svc/llm:8000"], timeout=60,
+         expect_exit=2, expect_cause="llm-loading", expect_rung="models"),
+    dict(id="llm-sim-no-model", title="Pod is Ready, the server lists no model", kind="llm",
+         manifest=sim_llm(mode="nomodel"), resource="deployment/llm", args=LLM + ["svc/llm:8000"], timeout=45,
+         expect_exit=2, expect_cause="llm-model-missing", expect_rung="connect"),
+    dict(id="llm-sim-auth-missing", title="Server needs an API key and none is given, with --fail-fast", kind="llm",
+         manifest=sim_llm(key="test-key"), resource="deployment/llm", args=LLM + ["svc/llm:8000", "--fail-fast"], timeout=90,
+         expect_exit=1, expect_cause="llm-auth"),
+    dict(id="llm-sim-auth-ok", title="Server needs an API key and it is given through --api-key-env", kind="llm",
+         manifest=sim_llm(key="test-key"), resource="deployment/llm", env={"KWAIT_E2E_KEY": "test-key"},
+         args=LLM + ["svc/llm:8000", "--api-key-env", "KWAIT_E2E_KEY"], timeout=90, expect_exit=0, expect_cause=None),
+    dict(id="llm-ollama-real", title="Real Ollama server on CPU: Pod is Ready while the model is still being pulled", kind="llm", heavy=True,
+         manifest=OLLAMA, resource="deployment/llm", args=LLM + ["svc/llm:11434", "--llm-model", "smollm2:135m", "--llm-timeout", "180"],
+         timeout=900, expect_exit=0, expect_cause=None, expect_min_gap=5),    dict(id="not-found", title="Resource does not exist", kind="error", manifest="",
          resource="deployment/nope", timeout=10, expect_exit=3, expect_cause=None),
     dict(id="kubectl-missing", title="kubectl is not on the PATH", kind="error", manifest="",
          resource="deployment/web", timeout=10, expect_exit=3, expect_cause=None, env={"PATH": ""}),

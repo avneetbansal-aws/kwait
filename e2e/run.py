@@ -106,6 +106,14 @@ def judge(sc, res):
     top = causes[0]["code"] if causes else None
     ok = res["exit"] == sc["expect_exit"] and top == sc["expect_cause"]
     codes = [c["code"] for c in causes]
+    llm = res["data"].get("llm") or {}
+    gap = llm.get("gap_seconds")
+    if "expect_min_gap" in sc and (gap is None or gap < sc["expect_min_gap"]):
+        ok = False
+    if "expect_max_gap" in sc and (gap is None or gap > sc["expect_max_gap"]):
+        ok = False
+    if "expect_rung" in sc and llm.get("highest_rung_passed") != sc["expect_rung"]:
+        ok = False
     if any(code not in codes for code in sc.get("expect_also", [])):
         ok = False
     return ok, ""
@@ -115,6 +123,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--only", default="")
+    ap.add_argument("--heavy", action="store_true", help="also run scenarios that download large images or models")
     ap.add_argument("--allow-disruptive", action="store_true", help="also run scenarios that change cluster-wide state, such as tainting every node")
     args = ap.parse_args()
     out = Path(args.out)
@@ -130,6 +139,11 @@ def main():
             rows.append({"id": sc["id"], "title": sc["title"], "kind": sc["kind"], "status": "skipped",
                          "expected": {"exit": sc["expect_exit"], "cause": sc["expect_cause"]}, "note": "disruptive, needs --allow-disruptive"})
             print(f"SKIP {sc['id']} (disruptive)", flush=True)
+            continue
+        if sc.get("heavy") and not args.heavy:
+            rows.append({"id": sc["id"], "title": sc["title"], "kind": sc["kind"], "status": "skipped",
+                         "expected": {"exit": sc["expect_exit"], "cause": sc["expect_cause"]}, "note": "heavy, needs --heavy"})
+            print(f"SKIP {sc['id']} (heavy)", flush=True)
             continue
         if sc.get("requires_crd") and not crd_present(sc["requires_crd"]):
             rows.append({"id": sc["id"], "title": sc["title"], "kind": sc["kind"], "status": "skipped",
@@ -148,7 +162,8 @@ def main():
                        "evidence": causes[0]["evidence"] if causes else None,
                        "summary": (res.get("data") or {}).get("summary"),
                        "elapsed_seconds": (res.get("data") or {}).get("elapsed_seconds"),
-                       "all_causes": [c["code"] for c in causes]},
+                       "all_causes": [c["code"] for c in causes],
+                       "llm": (res.get("data") or {}).get("llm")},
             "status": "match" if ok else "mismatch", "note": err,
         }
         rows.append(row)

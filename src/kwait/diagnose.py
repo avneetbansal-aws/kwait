@@ -31,6 +31,13 @@ RANK = {
     "no-endpoints": 50,
     "condition-false": 60,
     "progress-deadline": 80,
+    "llm-auth": 10,
+    "llm-model-missing": 20,
+    "llm-error": 25,
+    "llm-empty": 26,
+    "llm-loading": 30,
+    "llm-slow": 35,
+    "llm-unreachable": 40,
 }
 
 
