@@ -1,0 +1,28 @@
+# Job that exits 1 with backoffLimit 0
+# expected: exit 1, first cause job-failed
+# actual:   exit 1, first cause job-failed
+
+## progress and explanations (stderr)
+[0s] job/task: 0/1 succeeded, 1 active
+[3s] job/task: job failed
+
+## result (stdout)
+{
+  "outcome": "failed",
+  "exit_code": 1,
+  "kind": "Job",
+  "name": "task",
+  "namespace": "kw-job-failure",
+  "summary": "job failed",
+  "elapsed_seconds": 3.7,
+  "causes": [
+    {
+      "code": "job-failed",
+      "title": "The job failed (BackoffLimitExceeded)",
+      "evidence": "Job has reached the specified backoff limit",
+      "pods": []
+    }
+  ]
+}
+
+

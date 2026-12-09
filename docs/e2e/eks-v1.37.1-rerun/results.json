@@ -1,0 +1,122 @@
+{
+  "versions": {
+    "client": "v1.37.3",
+    "server": "v1.37.1-eks-91f89a9"
+  },
+  "scenarios": [
+    {
+      "id": "node-selector",
+      "title": "Node selector matches no node",
+      "kind": "scheduling",
+      "expected": {
+        "exit": 2,
+        "cause": "affinity"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "affinity",
+        "cause_title": "The node selector or affinity matches no available node",
+        "evidence": "0/2 nodes are available: 1 node(s) didn't match Pod's node affinity/selector",
+        "summary": "0/1 available, 1 updated",
+        "elapsed_seconds": 72.5,
+        "all_causes": [
+          "affinity",
+          "taints"
+        ],
+        "llm": null
+      },
+      "runs": 1,
+      "runs_matched": 1,
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "init-crash",
+      "title": "Init container exits with code 1",
+      "kind": "pod",
+      "expected": {
+        "exit": 2,
+        "cause": "crash-loop"
+      },
+      "actual": {
+        "exit": 1,
+        "outcome": "failed",
+        "cause": "crash-loop",
+        "cause_title": "The container keeps crashing",
+        "evidence": "container \"setup\" last exit: Error (exit code 1), restarts 14",
+        "summary": "0/1 available, 1 updated",
+        "elapsed_seconds": 0.0,
+        "all_causes": [
+          "crash-loop",
+          "progress-deadline"
+        ],
+        "llm": null
+      },
+      "runs": 3,
+      "runs_matched": 2,
+      "status": "mismatch",
+      "note": ""
+    },
+    {
+      "id": "two-faults",
+      "title": "Two containers: one cannot pull its image, the other crashes",
+      "kind": "pod",
+      "expected": {
+        "exit": 2,
+        "cause": "image-pull"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "image-pull",
+        "cause_title": "The container image cannot be pulled",
+        "evidence": "container \"sidecar\" image \"nginx:does-not-exist\": rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist\": failed to resolve image: docker.io/library/nginx:does-not-exist: not found",
+        "summary": "0/1 available, 1 updated",
+        "elapsed_seconds": 123.1,
+        "all_causes": [
+          "image-pull",
+          "crash-loop"
+        ],
+        "llm": null
+      },
+      "runs": 1,
+      "runs_matched": 1,
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "llm-sim-healthy",
+      "title": "Simulated LLM server that completes at once",
+      "kind": "llm",
+      "expected": {
+        "exit": 0,
+        "cause": null
+      },
+      "actual": {
+        "exit": 0,
+        "outcome": "ready",
+        "cause": null,
+        "cause_title": null,
+        "evidence": null,
+        "summary": "1/1 available, 1 updated, LLM completion ok (sim-model)",
+        "elapsed_seconds": 65.0,
+        "all_causes": [],
+        "llm": {
+          "base_url": "http://127.0.0.1:56975/v1",
+          "model": "sim-model",
+          "highest_rung_passed": "completion",
+          "kubernetes_ready_at_seconds": 0.0,
+          "first_completion_at_seconds": 65.0,
+          "gap_seconds": 65.0,
+          "attempts": 2,
+          "completion_sample": "ready"
+        }
+      },
+      "runs": 1,
+      "runs_matched": 0,
+      "status": "mismatch",
+      "note": ""
+    }
+  ]
+}

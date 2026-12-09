@@ -1,0 +1,35 @@
+# Init container exits with code 1 (run 3 of 3)
+# expected: exit 2, first cause crash-loop
+# actual:   exit 1, first cause crash-loop
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/1 available, 1 updated
+
+## result (stdout)
+{
+  "outcome": "failed",
+  "exit_code": 1,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-init-crash-r3",
+  "summary": "0/1 available, 1 updated",
+  "elapsed_seconds": 0.0,
+  "causes": [
+    {
+      "code": "crash-loop",
+      "title": "The container keeps crashing",
+      "evidence": "container \"setup\" last exit: Error (exit code 1), restarts 14",
+      "pods": [
+        "web-6dffd7b68f-cnl8h"
+      ]
+    },
+    {
+      "code": "progress-deadline",
+      "title": "The rollout exceeded its progress deadline",
+      "evidence": "ReplicaSet \"web-6dffd7b68f\" has timed out progressing.",
+      "pods": []
+    }
+  ]
+}
+
+

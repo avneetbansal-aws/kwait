@@ -1,0 +1,41 @@
+# Pod requests 1000 CPUs
+# expected: exit 2, first cause insufficient-resources
+# actual:   exit 2, first cause insufficient-resources
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/1 available, 1 updated
+No change for 14s. Most likely cause: No node has enough cpu for this pod [1 pod]
+  Evidence: 0/2 nodes are available: 1 Insufficient cpu
+Also possible (2): Every node that fits is tainted and the pod does not tolerate the taint [1 pod]
+  Evidence: 0/2 nodes are available: 1 node(s) had untolerated taint(s)
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-cpu-too-big",
+  "summary": "0/1 available, 1 updated",
+  "elapsed_seconds": 51.7,
+  "causes": [
+    {
+      "code": "insufficient-resources",
+      "title": "No node has enough cpu for this pod",
+      "evidence": "0/2 nodes are available: 1 Insufficient cpu",
+      "pods": [
+        "web-995f7bdbf-p7fms"
+      ]
+    },
+    {
+      "code": "taints",
+      "title": "Every node that fits is tainted and the pod does not tolerate the taint",
+      "evidence": "0/2 nodes are available: 1 node(s) had untolerated taint(s)",
+      "pods": [
+        "web-995f7bdbf-p7fms"
+      ]
+    }
+  ]
+}
+
+

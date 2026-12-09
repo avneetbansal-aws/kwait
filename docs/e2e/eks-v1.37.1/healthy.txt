@@ -1,0 +1,24 @@
+# Healthy Deployment, 2 replicas
+# expected: exit 0, first cause None
+# actual:   exit 0, first cause None
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/2 available, 2 updated
+No change for 22s. Most likely cause: Every node that fits is tainted and the pod does not tolerate the taint [2 pods]
+  Evidence: 0/1 nodes are available: 1 node(s) had untolerated taint(s)
+[27s] deployment/web: 2/2 available, 2 updated, checking that it stays ready for 10s
+[40s] deployment/web: 2/2 available, 2 updated
+
+## result (stdout)
+{
+  "outcome": "ready",
+  "exit_code": 0,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-healthy",
+  "summary": "2/2 available, 2 updated",
+  "elapsed_seconds": 45.6,
+  "causes": []
+}
+
+

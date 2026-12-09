@@ -1,0 +1,9 @@
+# Two containers: one cannot pull its image, the other crashes
+# expected: exit 2, first cause image-pull
+# actual:   exit None, first cause None
+
+## progress and explanations (stderr)
+
+## result (stdout)
+
+apply failed: Error from server (NotFound): error when creating "STDIN": namespaces "kw-two-faults" not found

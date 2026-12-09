@@ -1,0 +1,22 @@
+# DaemonSet on every node
+# expected: exit 0, first cause None
+# actual:   exit 0, first cause None
+
+## progress and explanations (stderr)
+[0s] daemonset/agent: 1/2 ready, 2 updated
+[4s] daemonset/agent: 2/2 ready, 2 updated, checking that it stays ready for 10s
+[21s] daemonset/agent: 2/2 ready, 2 updated
+
+## result (stdout)
+{
+  "outcome": "ready",
+  "exit_code": 0,
+  "kind": "DaemonSet",
+  "name": "agent",
+  "namespace": "kw-daemonset",
+  "summary": "2/2 ready, 2 updated",
+  "elapsed_seconds": 26.3,
+  "causes": []
+}
+
+

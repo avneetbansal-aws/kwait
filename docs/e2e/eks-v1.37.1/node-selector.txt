@@ -1,0 +1,31 @@
+# Node selector matches no node
+# expected: exit 2, first cause affinity
+# actual:   exit 2, first cause taints
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/1 available, 1 updated
+No change for 14s. Most likely cause: Every node that fits is tainted and the pod does not tolerate the taint [1 pod]
+  Evidence: 0/2 nodes are available: 2 node(s) had untolerated taint(s)
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-node-selector",
+  "summary": "0/1 available, 1 updated",
+  "elapsed_seconds": 51.9,
+  "causes": [
+    {
+      "code": "taints",
+      "title": "Every node that fits is tainted and the pod does not tolerate the taint",
+      "evidence": "0/2 nodes are available: 2 node(s) had untolerated taint(s)",
+      "pods": [
+        "web-6db8f4b76f-grl7m"
+      ]
+    }
+  ]
+}
+
+

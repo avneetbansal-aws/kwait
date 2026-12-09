@@ -1,0 +1,22 @@
+# Init container exits with code 1 (run 1 of 3)
+# expected: exit 2, first cause crash-loop
+# actual:   exit 2, first cause None
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/1 available, 1 updated
+No change for 21s. Most likely cause: The container keeps crashing [1 pod]
+  Evidence: container "setup" last exit: Error (exit code 1), restarts 2
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-init-crash",
+  "summary": "0/1 available, 1 updated",
+  "elapsed_seconds": 105.0,
+  "causes": []
+}
+
+
