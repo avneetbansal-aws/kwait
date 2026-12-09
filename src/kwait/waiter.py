@@ -96,12 +96,22 @@ def wait(
     context: Optional[str] = None,
 ) -> Result:
     forward_holder: list = []
+    if hasattr(kube, "set_deadline"):
+        # No kubectl call may run past the timeout plus a short grace period for the final explanation.
+        kube.set_deadline(clock() + timeout + deadline_grace(timeout), clock)
     try:
         return _wait(kube, resource, namespace, timeout, interval, stall, endpoints, fail_fast, progress, report,
                      clock, sleep, llm, llm_probe, forward_factory, context, forward_holder, settle)
     finally:
+        if hasattr(kube, "set_deadline"):
+            kube.set_deadline(None)
         if forward_holder:
             forward_holder[0].stop()
+
+
+def deadline_grace(timeout: float) -> float:
+    """Seconds after --timeout that kubectl calls may still use to explain the timeout."""
+    return min(10.0, max(2.0, timeout * 0.1))
 
 
 def _wait(kube, resource, namespace, timeout, interval, stall, endpoints, fail_fast, progress, report,
@@ -116,12 +126,18 @@ def _wait(kube, resource, namespace, timeout, interval, stall, endpoints, fail_f
     obj: dict = {}
     ready_since: Optional[float] = None
     restart_snapshot: dict = {}
+    last_causes: list = []  # the most recent non-empty explanation, kept for the final result
 
     while True:
         elapsed = clock() - start
         try:
             obj = kube.get(resource, namespace=namespace)
         except KubectlError as exc:
+            if exc.deadline and obj:
+                result.outcome, result.exit_code = "timeout", EXIT_TIMEOUT
+                result.causes = last_causes
+                result.elapsed = clock() - start
+                return result
             result.summary = str(exc)
             result.elapsed = elapsed
             return result
@@ -156,6 +172,8 @@ def _wait(kube, resource, namespace, timeout, interval, stall, endpoints, fail_f
                 settling = True
         elif state != READY:
             ready_since, restart_snapshot = None, {}
+            if llm_report is not None:  # the resource stopped being ready, so the readiness gap starts over
+                llm_report.ready_at = llm_report.completion_at = None
 
         llm_causes = []
         if llm and state == READY:
@@ -176,10 +194,12 @@ def _wait(kube, resource, namespace, timeout, interval, stall, endpoints, fail_f
                 llm_report.model = rung.model
             if rung.ok:
                 llm_report.reached = "completion"
-                llm_report.completion_at = clock() - start
-                llm_report.sample = rung.sample
+                if llm_report.completion_at is None:  # keep the first completion; later probes only confirm it
+                    llm_report.completion_at = clock() - start
+                    llm_report.sample = rung.sample
                 summary += f", LLM completion ok ({rung.model})"
             else:
+                llm_report.completion_at = None  # a failure after a success starts the count again
                 llm_report.reached = {"connect": "none", "models": "connect", "completion": "models"}[rung.stage]
                 state = PROGRESSING
                 llm_causes = [rung.cause] if rung.cause else []
@@ -215,20 +235,25 @@ def _wait(kube, resource, namespace, timeout, interval, stall, endpoints, fail_f
                 found += diagnose(kube, obj, namespace, endpoints, pods_ready)
             return sorted(found, key=lambda c: (c.rank, -c.weight))
 
-        stalled = clock() - last_change >= stall and diagnosed_key != key
+        idle = clock() - last_change
+        stalled = idle >= stall and diagnosed_key != key
         if stalled or (fail_fast and diagnosed_key != key and elapsed >= interval):
             causes = causes_now()
+            if causes:
+                last_causes = causes
             if fail_fast and causes and causes[0].code in TERMINAL_CODES:
                 result.outcome, result.exit_code, result.causes = "failed", EXIT_FAILED, causes
                 return result
             if stalled:
                 diagnosed_key = key
-                report(f"No change for {int(clock() - last_change)}s. " + format_causes(causes))
+                report(f"No change for {int(idle)}s. " + format_causes(causes))
 
         if clock() - start >= timeout:
             result.outcome, result.exit_code = "timeout", EXIT_TIMEOUT
-            result.causes = causes_now()
+            # Between restarts a pod can be in a state where no rule matches, or the deadline can cut the last
+            # look short. A cause printed during the wait is then still the best explanation.
+            result.causes = causes_now() or last_causes
             result.elapsed = clock() - start
             return result
 
-        sleep(interval)
+        sleep(max(0.0, min(interval, timeout - (clock() - start))))

@@ -3,36 +3,50 @@
 from __future__ import annotations
 
 import json
+import math
 import subprocess
+import time
 from typing import Callable, Optional
 
 Runner = Callable[[list], "tuple[int, str, str]"]
+
+CALL_LIMIT = 60.0  # seconds one kubectl call may take when no deadline is set
 
 
 class KubectlError(Exception):
     """kubectl failed or returned something that is not JSON."""
 
-    def __init__(self, message: str, not_found: bool = False):
+    def __init__(self, message: str, not_found: bool = False, deadline: bool = False):
         super().__init__(message)
         self.not_found = not_found
+        self.deadline = deadline
 
 
-def _subprocess_runner(argv: list) -> "tuple[int, str, str]":
+def _subprocess_runner(argv: list, timeout: float = CALL_LIMIT) -> "tuple[int, str, str]":
     try:
-        proc = subprocess.run(argv, capture_output=True, text=True, timeout=60)
+        proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
     except FileNotFoundError:
         raise KubectlError("kubectl was not found on PATH")
     except subprocess.TimeoutExpired:
-        raise KubectlError("kubectl did not answer within 60 seconds")
+        raise KubectlError(f"kubectl did not answer within {timeout:.0f} seconds", deadline=timeout < CALL_LIMIT)
     return proc.returncode, proc.stdout, proc.stderr
 
 
 class Kube:
-    """Runs `kubectl get ... -o json`. Nothing here changes the cluster."""
+    """Runs `kubectl get ... -o json`. Nothing here changes the cluster.
+
+    With a deadline set, every call is limited to the time left: kubectl gets --request-timeout, the process is
+    stopped when the time is up, and no call starts after the deadline.
+    """
 
     def __init__(self, context: Optional[str] = None, runner: Optional[Runner] = None):
         self.context = context
         self.runner = runner or _subprocess_runner
+        self._own_runner = runner is None
+        self.deadline: Optional[tuple] = None  # (clock, time at which calls stop)
+
+    def set_deadline(self, at: Optional[float], clock: Callable[[], float] = time.monotonic) -> None:
+        self.deadline = None if at is None else (clock, at)
 
     def get(self, *args: str, namespace: Optional[str] = None) -> dict:
         argv = ["kubectl"]
@@ -40,8 +54,16 @@ class Kube:
             argv += ["--context", self.context]
         if namespace:
             argv += ["-n", namespace]
+        limit = CALL_LIMIT
+        if self.deadline:
+            clock, at = self.deadline
+            left = at - clock()
+            if left <= 0:
+                raise KubectlError("the --timeout deadline has passed", deadline=True)
+            limit = min(CALL_LIMIT, left)
+            argv.append(f"--request-timeout={max(1, math.ceil(limit))}s")
         argv += ["get", *args, "-o", "json"]
-        rc, out, err = self.runner(argv)
+        rc, out, err = _subprocess_runner(argv, limit) if self._own_runner else self.runner(argv)
         if rc != 0:
             text = (err or out).strip()
             raise KubectlError(text or "kubectl failed", not_found="NotFound" in text)

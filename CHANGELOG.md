@@ -2,6 +2,16 @@
 
 All notable changes are listed here. The format follows Keep a Changelog and the project uses Semantic Versioning. Before 1.0, explanation wording and JSON fields may change in a minor version. Exit codes 0 to 3 are the stable interface.
 
+## 0.1.3 - unreleased
+
+### Fixed
+
+- When only tainted nodes are left (for example the EKS Auto Mode system node after other node pools scaled to zero), the scheduler message names only taints and never the pod's node selector, so kwait printed taints. kwait now checks the node selector and required node affinity against node labels with a label selector query, and reports `affinity` first when no node matches. It falls back to the scheduler message when nodes cannot be read or the affinity has no label selector form (`Gt`, `Lt`, `matchFields`). (#1)
+- A cause printed during the wait could be missing from the final result, because the last look happened between container restarts. The final result now keeps the most recent non-empty causes when the last look finds none. (#2)
+- `first_completion_at_seconds` held the time of the last successful completion, so `gap_seconds` was overstated by the settle period. It is now the first completion of the final ready period. A completion failure after a success, or the resource becoming not ready, starts the count again. (#3)
+- With slow kubectl calls (an exec credential plugin such as `aws eks get-token`), kwait ran far past `--timeout`. Every kubectl call now gets the time left as `--request-timeout`, the kubectl process is stopped at the deadline, and no call starts after `--timeout` plus a grace of 10% (at most 10 seconds). The stall message reports the time without change, measured before the explanation is computed. (#4)
+- README: the unit test code block was broken.
+
 ## 0.1.2 - 2026-12-08
 
 ### Fixed

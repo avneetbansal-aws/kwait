@@ -106,10 +106,20 @@ def _scheduling_causes(pod: dict, kube: Kube, ns: str) -> list:
         causes.append(cause)
     if not causes:
         causes.append(Cause("unschedulable", "The scheduler cannot place the pod", _clip(message), [name]))
+    taints = [c for c in causes if c.code == "taints"]
+    # The scheduler stops at the first filter that rejects a node, so when every node is tainted the message never
+    # mentions the pod's own node selector. Check the selector against the node labels directly.
+    if taints and not any(c.code == "affinity" for c in causes):
+        unmatched = _unmatched_node_constraint(kube, pod)
+        if unmatched:
+            causes.append(Cause("affinity", "The node selector or affinity matches no node in the cluster",
+                                _clip(f"No node has the labels the pod requires ({unmatched}). Scheduler: {message}"), [name]))
+            for c in taints:
+                c.title = "Nodes are tainted and the pod does not tolerate the taint"
+                c.rank_override = RANK["affinity"] + 1
     # A constraint the pod sets itself explains more than taints on nodes it would not use anyway,
     # unless every node is tainted.
-    taints = [c for c in causes if c.code == "taints"]
-    if taints and any(c.code == "affinity" for c in causes) and not (total_nodes and taints[0].weight >= total_nodes):
+    elif taints and any(c.code == "affinity" for c in causes) and not (total_nodes and taints[0].weight >= total_nodes):
         for c in taints:
             c.title = "Some nodes are tainted and the pod does not tolerate the taint"
             c.rank_override = RANK["affinity"] + 1
@@ -128,6 +138,49 @@ def _scheduling_causes(pod: dict, kube: Kube, ns: str) -> list:
                     cause.evidence = f"PersistentVolumeClaim {claim} is Pending (storage class: {sc}). {cause.evidence}"
                     break
     return causes
+
+
+SET_OPERATORS = {"In": "in", "NotIn": "notin"}
+
+
+def _term_selector(node_selector: dict, expressions: list) -> Optional[str]:
+    """Turn a nodeSelector plus matchExpressions into a kubectl label selector, or None if it cannot be expressed."""
+    parts = [f"{k}={v}" for k, v in sorted(node_selector.items())]
+    for expr in expressions:
+        key, op, values = expr.get("key", ""), expr.get("operator", ""), expr.get("values") or []
+        if not key:
+            return None
+        if op in SET_OPERATORS and values:
+            parts.append(f"{key} {SET_OPERATORS[op]} ({','.join(values)})")
+        elif op == "Exists":
+            parts.append(key)
+        elif op == "DoesNotExist":
+            parts.append("!" + key)
+        else:  # Gt, Lt and anything newer have no label selector form
+            return None
+    return ",".join(parts)
+
+
+def _unmatched_node_constraint(kube: Kube, pod: dict) -> str:
+    """Describe the pod's node selector or required node affinity when no node matches it, else return ""."""
+    spec = pod.get("spec") or {}
+    node_selector = spec.get("nodeSelector") or {}
+    required = (((spec.get("affinity") or {}).get("nodeAffinity") or {})
+                .get("requiredDuringSchedulingIgnoredDuringExecution") or {})
+    terms = required.get("nodeSelectorTerms") or []
+    if any(t.get("matchFields") for t in terms):
+        return ""
+    selectors = [_term_selector(node_selector, t.get("matchExpressions") or []) for t in terms] if terms else [
+        _term_selector(node_selector, [])]
+    if None in selectors or "" in selectors:
+        return ""
+    for sel in selectors:  # terms are ORed: one matching node for any term means the selector is not the problem
+        try:
+            if kube.get("nodes", "-l", sel).get("items"):
+                return ""
+        except KubectlError:  # cannot read nodes, so there is nothing to add to the scheduler message
+            return ""
+    return " or ".join(selectors)
 
 
 CAPACITY_WORDS = re.compile(r"insufficient\s*(instance\s*)?capacity", re.I)

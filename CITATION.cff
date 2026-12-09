@@ -7,7 +7,7 @@ authors:
     given-names: Avneet
 license: MIT
 repository-code: "https://github.com/avneetbansal-aws/kwait"
-version: "0.1.2"
+version: "0.1.3"
 date-released: "2026-12-08"
 keywords:
   - kubernetes

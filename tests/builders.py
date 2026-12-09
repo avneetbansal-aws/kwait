@@ -77,23 +77,61 @@ def custom_resource(ready_status, reason="", message=""):
             "status": {"observedGeneration": 2, "conditions": [cond]}}
 
 
+def node(name, labels=None, taints=None):
+    return {"kind": "Node", "metadata": {"name": name, "labels": labels or {}},
+            "spec": {"taints": taints or []}}
+
+
+def label_match(obj, selector):
+    """Enough of the kubectl label selector syntax for tests: k=v, k in (a,b), k notin (a,b), k, !k."""
+    import re
+    labels = obj["metadata"].get("labels") or {}
+    for part in re.findall(r"[^,(]+(?:\([^)]*\))?", selector):
+        part = part.strip()
+        if not part:
+            continue
+        m = re.match(r"(\S+) (in|notin) \((.*)\)$", part)
+        if m:
+            key, op, values = m.group(1), m.group(2), m.group(3).split(",")
+            if (labels.get(key) in values) != (op == "in") or (op == "in" and key not in labels):
+                return False
+        elif "=" in part:
+            key, value = part.split("=", 1)
+            if labels.get(key) != value:
+                return False
+        elif part.startswith("!"):
+            if part[1:] in labels:
+                return False
+        elif part not in labels:
+            return False
+    return True
+
+
 class Cluster:
     """Fake kubectl. `target` may be a list of objects, one per call, to simulate change over time."""
 
-    def __init__(self, target, pods=(), rs=(), events=(), services=(), slices=None, pvcs=None):
+    def __init__(self, target, pods=(), rs=(), events=(), services=(), slices=None, pvcs=None, nodes=None):
         self.target = target
         self.calls = 0
         self.data = {"pods": list(pods), "rs": list(rs), "events": list(events), "svc": list(services)}
         self.slices = slices or {}
         self.pvcs = pvcs or {}
+        self.nodes = nodes  # None means the identity cannot list nodes
+        self.argvs = []
 
     def runner(self, argv):
         self.calls += 1
+        self.argvs.append(argv)
         assert argv[0] == "kubectl" and "get" in argv
         assert not {"apply", "delete", "patch", "edit", "scale", "create"} & set(argv)
         args = argv[argv.index("get") + 1: argv.index("-o")]
         first = args[0]
         import json
+        if first == "nodes":
+            if self.nodes is None:
+                return 1, "", 'Error from server (Forbidden): nodes is forbidden'
+            sel = args[args.index("-l") + 1] if "-l" in args else ""
+            return 0, json.dumps({"items": [n for n in self.nodes if label_match(n, sel)]}), ""
         if first == "pvc":
             pvc = self.pvcs.get(args[1])
             return (0, json.dumps(pvc), "") if pvc else (1, "", "NotFound")
