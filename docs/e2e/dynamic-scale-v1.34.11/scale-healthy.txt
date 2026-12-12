@@ -1,0 +1,47 @@
+# 300 healthy pods
+# expected: exit 0, first cause None
+# actual:   exit 0, first cause None
+# metrics:  {"wall_seconds": 77.9, "kubectl_calls": 41, "kubectl_get_calls": 41, "peak_rss_mb": 79.6, "pods_not_running": 0}
+# cluster:  4 kind worker nodes
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/300 available, 0 updated
+No change for 11s. No known cause found. Run kubectl describe on the resource and its pods for more detail.
+[16s] deployment/web: 2/300 available, 300 updated
+[18s] deployment/web: 10/300 available, 300 updated
+[21s] deployment/web: 20/300 available, 300 updated
+[23s] deployment/web: 27/300 available, 300 updated
+[25s] deployment/web: 40/300 available, 300 updated
+[28s] deployment/web: 45/300 available, 300 updated
+[30s] deployment/web: 55/300 available, 300 updated
+[32s] deployment/web: 64/300 available, 300 updated
+[34s] deployment/web: 82/300 available, 300 updated
+[37s] deployment/web: 88/300 available, 300 updated
+[39s] deployment/web: 97/300 available, 300 updated
+[42s] deployment/web: 110/300 available, 300 updated
+[44s] deployment/web: 135/300 available, 300 updated
+[46s] deployment/web: 152/300 available, 300 updated
+[49s] deployment/web: 158/300 available, 300 updated
+[51s] deployment/web: 178/300 available, 300 updated
+[53s] deployment/web: 188/300 available, 300 updated
+[55s] deployment/web: 193/300 available, 300 updated
+[58s] deployment/web: 203/300 available, 300 updated
+[60s] deployment/web: 220/300 available, 300 updated
+[62s] deployment/web: 239/300 available, 300 updated
+[64s] deployment/web: 261/300 available, 300 updated
+[67s] deployment/web: 300/300 available, 300 updated, checking that it stays ready for 10s
+[77s] deployment/web: 300/300 available, 300 updated
+
+## result (stdout)
+{
+  "outcome": "ready",
+  "exit_code": 0,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-scale-healthy",
+  "summary": "300/300 available, 300 updated",
+  "elapsed_seconds": 77.7,
+  "causes": []
+}
+
+

@@ -1,0 +1,22 @@
+# Container serves for 40 s, then exits (default settle)
+# expected: exit 0, first cause None
+# actual:   exit 0, first cause None
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/1 available, 1 updated
+[4s] deployment/web: 1/1 available, 1 updated, checking that it stays ready for 10s
+[14s] deployment/web: 1/1 available, 1 updated
+
+## result (stdout)
+{
+  "outcome": "ready",
+  "exit_code": 0,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-crash-after-settle",
+  "summary": "1/1 available, 1 updated",
+  "elapsed_seconds": 14.8,
+  "causes": []
+}
+
+

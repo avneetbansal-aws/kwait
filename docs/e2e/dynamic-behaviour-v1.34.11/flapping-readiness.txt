@@ -1,0 +1,39 @@
+# Readiness passes for 5 s, fails for 5 s, repeatedly
+# expected: exit 2, first cause probe-failing
+# actual:   exit 2, first cause None
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/1 available, 1 updated
+[2s] deployment/web: 1/1 available, 1 updated, checking that it stays ready for 10s
+[6s] deployment/web: 0/1 available, 1 updated
+[8s] deployment/web: 1/1 available, 1 updated, checking that it stays ready for 10s
+[14s] deployment/web: 0/1 available, 1 updated
+[18s] deployment/web: 1/1 available, 1 updated, checking that it stays ready for 10s
+[25s] deployment/web: 0/1 available, 1 updated
+[29s] deployment/web: 1/1 available, 1 updated, checking that it stays ready for 10s
+[35s] deployment/web: 0/1 available, 1 updated
+[37s] deployment/web: 1/1 available, 1 updated, checking that it stays ready for 10s
+[46s] deployment/web: 0/1 available, 1 updated
+[48s] deployment/web: 1/1 available, 1 updated, checking that it stays ready for 10s
+[56s] deployment/web: 0/1 available, 1 updated
+[58s] deployment/web: 1/1 available, 1 updated, checking that it stays ready for 10s
+[64s] deployment/web: 0/1 available, 1 updated
+[69s] deployment/web: 1/1 available, 1 updated, checking that it stays ready for 10s
+[75s] deployment/web: 0/1 available, 1 updated
+[79s] deployment/web: 1/1 available, 1 updated, checking that it stays ready for 10s
+[85s] deployment/web: 0/1 available, 1 updated
+[87s] deployment/web: 1/1 available, 1 updated, checking that it stays ready for 10s
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-flapping-readiness",
+  "summary": "1/1 available, 1 updated, checking that it stays ready for 10s",
+  "elapsed_seconds": 90.2,
+  "causes": []
+}
+
+
