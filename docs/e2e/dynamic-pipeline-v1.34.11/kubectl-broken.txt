@@ -1,0 +1,29 @@
+# kubectl apply gate, missing image tag
+# expected: exit 2, first cause image-pull
+# actual:   exit 2, first cause image-pull
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/2 available, 2 updated
+No change for 10s. Most likely cause: The container image cannot be pulled [2 pods]
+  Evidence: container "web" image "nginx:does-not-exist-9": rpc error: code = NotFound desc = failed to pull and unpack image "docker.io/library/nginx:does-not-exist-9": failed to resolve reference "docker.io/library/nginx:does-not-exist-9": docker.io/library/nginx:does-not-exist-9: not found
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "pipe-apply-bad",
+  "summary": "0/2 available, 2 updated",
+  "elapsed_seconds": 90.2,
+  "causes": [
+    {
+      "code": "image-pull",
+      "title": "The container image cannot be pulled",
+      "evidence": "container \"web\" image \"nginx:does-not-exist-9\": Back-off pulling image \"nginx:does-not-exist-9\": ErrImagePull: rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist-9\": failed to resolve reference \"docker.io/library/nginx:does-not-exist-9\": dock...",
+      "pods": [
+        "web-77774686f7-lz7q2",
+        "web-77774686f7-qlrk8"
+      ]
+    }
+  ]
+}

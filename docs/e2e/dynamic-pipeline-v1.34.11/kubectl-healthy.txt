@@ -1,0 +1,19 @@
+# kubectl apply gate, healthy deployment
+# expected: exit 0, first cause none
+# actual:   exit 0, first cause none
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/2 available, 2 updated
+[4s] deployment/web: 2/2 available, 2 updated, checking that it stays ready for 10s
+[14s] deployment/web: 2/2 available, 2 updated
+## result (stdout)
+{
+  "outcome": "ready",
+  "exit_code": 0,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "pipe-apply-ok",
+  "summary": "2/2 available, 2 updated",
+  "elapsed_seconds": 14.6,
+  "causes": []
+}

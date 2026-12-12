@@ -1,0 +1,19 @@
+# helm install gate, good image
+# expected: exit 0, first cause none
+# actual:   exit 0, first cause none
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/2 available, 2 updated
+[2s] deployment/web: 2/2 available, 2 updated, checking that it stays ready for 10s
+[12s] deployment/web: 2/2 available, 2 updated
+## result (stdout)
+{
+  "outcome": "ready",
+  "exit_code": 0,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "pipe-helm",
+  "summary": "2/2 available, 2 updated",
+  "elapsed_seconds": 12.5,
+  "causes": []
+}

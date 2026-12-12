@@ -1,0 +1,36 @@
+# Container serves for 40 s, then exits (--settle 60)
+# expected: exit 2, first cause crash-loop
+# actual:   exit 2, first cause crash-loop
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/1 available, 1 updated
+[2s] deployment/web: 1/1 available, 1 updated, checking that it stays ready for 60s
+No change for 10s. No known cause found. Run kubectl describe on the resource and its pods for more detail.
+[82s] deployment/web: 0/1 available, 1 updated
+No change for 10s. Most likely cause: The container keeps crashing [1 pod]
+  Evidence: container "app" last exit: Error (exit code 1), restarts 1
+[98s] deployment/web: 1/1 available, 1 updated, checking that it stays ready for 60s
+No change for 10s. No known cause found. Run kubectl describe on the resource and its pods for more detail.
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-crash-after-settle-high",
+  "summary": "1/1 available, 1 updated, checking that it stays ready for 60s",
+  "elapsed_seconds": 120.3,
+  "causes": [
+    {
+      "code": "crash-loop",
+      "title": "The container keeps crashing",
+      "evidence": "container \"app\" last exit: Error (exit code 1), restarts 1",
+      "pods": [
+        "web-864d4f5b49-gqg77"
+      ]
+    }
+  ]
+}
+
+

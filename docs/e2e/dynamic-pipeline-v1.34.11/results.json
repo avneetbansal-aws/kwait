@@ -1,0 +1,113 @@
+{
+  "versions": {
+    "client": "v1.37.1",
+    "server": "v1.34.11",
+    "helm": "v3.18.4+gd80839c"
+  },
+  "scenarios": [
+    {
+      "id": "kubectl-healthy",
+      "title": "kubectl apply gate, healthy deployment",
+      "kind": "pipeline",
+      "expected": {
+        "exit": 0,
+        "cause": null
+      },
+      "actual": {
+        "exit": 0,
+        "outcome": "ready",
+        "cause": null,
+        "cause_title": null,
+        "evidence": null,
+        "summary": "2/2 available, 2 updated",
+        "elapsed_seconds": 14.6,
+        "all_causes": []
+      },
+      "status": "match"
+    },
+    {
+      "id": "kubectl-broken",
+      "title": "kubectl apply gate, missing image tag",
+      "kind": "pipeline",
+      "expected": {
+        "exit": 2,
+        "cause": "image-pull"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "image-pull",
+        "cause_title": "The container image cannot be pulled",
+        "evidence": "container \"web\" image \"nginx:does-not-exist-9\": Back-off pulling image \"nginx:does-not-exist-9\": ErrImagePull: rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist-9\": failed to resolve reference \"docker.io/library/nginx:does-not-exist-9\": dock...",
+        "summary": "0/2 available, 2 updated",
+        "elapsed_seconds": 90.2,
+        "all_causes": [
+          "image-pull"
+        ]
+      },
+      "status": "match"
+    },
+    {
+      "id": "helm-install",
+      "title": "helm install gate, good image",
+      "kind": "pipeline",
+      "expected": {
+        "exit": 0,
+        "cause": null
+      },
+      "actual": {
+        "exit": 0,
+        "outcome": "ready",
+        "cause": null,
+        "cause_title": null,
+        "evidence": null,
+        "summary": "2/2 available, 2 updated",
+        "elapsed_seconds": 12.5,
+        "all_causes": []
+      },
+      "status": "match"
+    },
+    {
+      "id": "helm-upgrade-broken",
+      "title": "helm upgrade gate, missing image tag",
+      "kind": "pipeline",
+      "expected": {
+        "exit": 2,
+        "cause": "image-pull"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "image-pull",
+        "cause_title": "The container image cannot be pulled",
+        "evidence": "container \"web\" image \"nginx:does-not-exist-9\": Back-off pulling image \"nginx:does-not-exist-9\": ErrImagePull: rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist-9\": failed to resolve reference \"docker.io/library/nginx:does-not-exist-9\": dock...",
+        "summary": "2/2 available, 1 updated",
+        "elapsed_seconds": 90.1,
+        "all_causes": [
+          "image-pull"
+        ]
+      },
+      "status": "match"
+    },
+    {
+      "id": "helm-upgrade-good",
+      "title": "helm upgrade gate, good image",
+      "kind": "pipeline",
+      "expected": {
+        "exit": 0,
+        "cause": null
+      },
+      "actual": {
+        "exit": 0,
+        "outcome": "ready",
+        "cause": null,
+        "cause_title": null,
+        "evidence": null,
+        "summary": "2/2 available, 2 updated",
+        "elapsed_seconds": 10.6,
+        "all_causes": []
+      },
+      "status": "match"
+    }
+  ]
+}

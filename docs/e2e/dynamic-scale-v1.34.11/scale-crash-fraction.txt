@@ -1,0 +1,96 @@
+# 300 pods, those with hostname ending 0 to 4 exit 1
+# expected: exit 2, first cause crash-loop
+# actual:   exit 2, first cause crash-loop
+# metrics:  {"wall_seconds": 601.3, "kubectl_calls": 296, "kubectl_get_calls": 296, "peak_rss_mb": 76.8, "pods_not_running": 0}
+# cluster:  4 kind worker nodes
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/300 available, 0 updated
+No change for 11s. Most likely cause: Every node that fits is tainted and the pod does not tolerate the taint [120 pods]
+  Evidence: 0/5 nodes are available: 1 node(s) had untolerated taint(s)
+Also possible (2): The scheduler cannot place the pod [120 pods]
+  Evidence: 0/5 nodes are available: 4 Too many pods
+[15s] deployment/web: 0/300 available, 300 updated
+No change for 11s. Most likely cause: Every node that fits is tainted and the pod does not tolerate the taint [168 pods]
+  Evidence: 0/5 nodes are available: 1 node(s) had untolerated taint(s)
+Also possible (2): The scheduler cannot place the pod [168 pods]
+  Evidence: 0/5 nodes are available: 4 Too many pods
+[31s] deployment/web: 6/300 available, 300 updated
+[33s] deployment/web: 18/300 available, 300 updated
+[38s] deployment/web: 24/300 available, 300 updated
+[40s] deployment/web: 29/300 available, 300 updated
+[42s] deployment/web: 31/300 available, 300 updated
+[44s] deployment/web: 50/300 available, 300 updated
+[47s] deployment/web: 57/300 available, 300 updated
+[49s] deployment/web: 66/300 available, 300 updated
+[51s] deployment/web: 74/300 available, 300 updated
+[54s] deployment/web: 88/300 available, 300 updated
+[56s] deployment/web: 109/300 available, 300 updated
+[58s] deployment/web: 125/300 available, 300 updated
+[61s] deployment/web: 137/300 available, 300 updated
+[63s] deployment/web: 147/300 available, 300 updated
+[67s] deployment/web: 149/300 available, 300 updated
+[70s] deployment/web: 154/300 available, 300 updated
+[72s] deployment/web: 155/300 available, 300 updated
+[74s] deployment/web: 165/300 available, 300 updated
+[76s] deployment/web: 169/300 available, 300 updated
+[79s] deployment/web: 180/300 available, 300 updated
+[81s] deployment/web: 188/300 available, 300 updated
+[83s] deployment/web: 193/300 available, 300 updated
+[85s] deployment/web: 195/300 available, 300 updated
+[87s] deployment/web: 197/300 available, 300 updated
+[90s] deployment/web: 204/300 available, 300 updated
+[92s] deployment/web: 208/300 available, 300 updated
+[94s] deployment/web: 212/300 available, 300 updated
+[96s] deployment/web: 215/300 available, 300 updated
+[99s] deployment/web: 218/300 available, 300 updated
+[101s] deployment/web: 224/300 available, 300 updated
+[103s] deployment/web: 227/300 available, 300 updated
+[105s] deployment/web: 237/300 available, 300 updated
+[108s] deployment/web: 243/300 available, 300 updated
+[110s] deployment/web: 248/300 available, 300 updated
+[112s] deployment/web: 256/300 available, 300 updated
+[114s] deployment/web: 259/300 available, 300 updated
+[117s] deployment/web: 264/300 available, 300 updated
+[119s] deployment/web: 270/300 available, 300 updated
+[121s] deployment/web: 278/300 available, 300 updated
+[123s] deployment/web: 284/300 available, 300 updated
+[126s] deployment/web: 290/300 available, 300 updated
+[128s] deployment/web: 291/300 available, 300 updated
+No change for 10s. Most likely cause: The container keeps crashing [6 pods]
+  Evidence: container "app" last exit: Error (exit code 1), restarts 3
+Also possible (2): The container keeps crashing [3 pods]
+  Evidence: container "app" last exit: Error (exit code 1), restarts 2
+[252s] deployment/web: 292/300 available, 300 updated
+[254s] deployment/web: 291/300 available, 300 updated
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-scale-crash-fraction",
+  "summary": "291/300 available, 300 updated",
+  "elapsed_seconds": 601.1,
+  "causes": [
+    {
+      "code": "crash-loop",
+      "title": "The container keeps crashing",
+      "evidence": "container \"app\" last exit: Error (exit code 1), restarts 6",
+      "pods": [
+        "web-579d646cd8-89jm4",
+        "web-579d646cd8-d7hw2",
+        "web-579d646cd8-h4gx4",
+        "web-579d646cd8-kl9b2",
+        "web-579d646cd8-l9xt2",
+        "web-579d646cd8-ltpg2",
+        "web-579d646cd8-mz2k4",
+        "web-579d646cd8-p7bz4",
+        "web-579d646cd8-wrxv2"
+      ]
+    }
+  ]
+}
+
+
