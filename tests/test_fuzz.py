@@ -33,6 +33,8 @@ PIECES = [
     "no nodes available",
     "node(s) had untolerated taint(s)",
     "Insufficient cpu",
+    "insufficient memory",
+    "INSUFFICIENT",
     "Insufficient nvidia.com/gpu",
     "node(s) didn't match Pod's node affinity/selector",
     "persistentvolumeclaim",
