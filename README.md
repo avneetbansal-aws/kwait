@@ -113,7 +113,7 @@ To repeat the runs on a disposable cluster, install the package and run `python 
 pip install .
 ```
 
-Python 3.10 or newer and `kubectl` on the PATH are required. The package is not on PyPI yet.
+Python 3.10 or newer and `kubectl` on the PATH are required. The package is not on PyPI yet. Release files carry signed build provenance and an SBOM, and [RELEASING.md](RELEASING.md#verifying-a-download) describes how to verify a download.
 
 ## Use
 
