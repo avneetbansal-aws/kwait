@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import math
-import subprocess
+import subprocess  # nosec B404 # kubectl is run with argument lists only
 import time
 from typing import Callable, Optional
 
@@ -24,7 +24,7 @@ class KubectlError(Exception):
 
 def _subprocess_runner(argv: list, timeout: float = CALL_LIMIT) -> "tuple[int, str, str]":
     try:
-        proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+        proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)  # nosec B603 # argument list, no shell
     except FileNotFoundError:
         raise KubectlError("kubectl was not found on PATH")
     except subprocess.TimeoutExpired:

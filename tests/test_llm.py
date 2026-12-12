@@ -96,6 +96,13 @@ def test_connection_refused():
     assert r.stage == "connect" and r.cause.code == "llm-unreachable"  # Windows reports a closed port as a timeout, Linux as a refusal
 
 
+def test_non_http_scheme_is_refused_without_opening_it(tmp_path):
+    secret = tmp_path / "models"
+    secret.write_text("{}")
+    url = secret.as_uri()
+    r = probe(cfg(url), api_base(url))
+    assert r.stage == "connect" and not r.ok and "unsupported URL scheme" in r.cause.evidence
+
 # ---- inside the wait loop
 
 def run(server, resource_ready=True, timeout=120, **kw):

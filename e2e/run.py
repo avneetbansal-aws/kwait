@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 # developer harness that drives kubectl
 import sys
 import tempfile
 import time
@@ -20,7 +20,7 @@ from scenarios import SCENARIOS  # noqa: E402
 
 
 def sh(cmd, input_text=None, env=None):
-    return subprocess.run(cmd, shell=isinstance(cmd, str), input=input_text, capture_output=True, text=True, env=env)
+    return subprocess.run(cmd, shell=isinstance(cmd, str), input=input_text, capture_output=True, text=True, env=env)  # nosec B602 B603 # commands are fixed scenario text and generated namespaces; developer-only harness
 
 
 def kubectl_versions():
@@ -87,7 +87,7 @@ def run_scenario(sc, out_dir, attempt=1):
         cmd = [sys.executable, "-m", "kwait", sc["resource"], "-n", ns, "--json", "--timeout", str(sc["timeout"]),
                "--interval", "2", "--stall", "10", *sc.get("args", [])]
         started = time.time()
-        proc = subprocess.run(cmd, capture_output=True, text=True, env=env)
+        proc = subprocess.run(cmd, capture_output=True, text=True, env=env)  # nosec B603 # argument list, no shell
         wall = time.time() - started
         try:
             data = json.loads(proc.stdout)

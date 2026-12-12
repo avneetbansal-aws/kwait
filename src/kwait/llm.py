@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import re
 import socket
-import subprocess
+import subprocess  # nosec B404 # only used to start kubectl port-forward
 import time
 import urllib.error
 import urllib.request
@@ -87,6 +87,8 @@ def _request(method: str, url: str, key: str, body: Optional[dict], timeout: flo
         headers["Content-Type"] = "application/json"
     if key:
         headers["Authorization"] = "Bearer " + key
+    if urlparse(url).scheme not in ("http", "https"):
+        raise urllib.error.URLError(f"unsupported URL scheme in {url!r}; use http or https")
     req = urllib.request.Request(url, data=data, method=method, headers=headers)
     try:
         with _opener(url).open(req, timeout=timeout) as resp:
@@ -216,7 +218,7 @@ class PortForward:
             self.local = s.getsockname()[1]
         argv = ["kubectl"] + (["--context", self.context] if self.context else []) + [
             "-n", self.namespace, "port-forward", self.target, f"{self.local}:{self.port}", "--address", "127.0.0.1"]
-        self.proc = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.proc = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # nosec B603 # argument list, no shell
         self.started = time.monotonic()
         time.sleep(1.0)
 
