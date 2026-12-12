@@ -13,9 +13,18 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 class FakeLlm:
-    def __init__(self, models=("tiny-model",), models_status=200, fail_models=0, fail_completions=0,
-                 completion_status=503, completion_message="Model is loading", answer="ready", delay=0.0,
-                 require_key=""):
+    def __init__(
+        self,
+        models=("tiny-model",),
+        models_status=200,
+        fail_models=0,
+        fail_completions=0,
+        completion_status=503,
+        completion_message="Model is loading",
+        answer="ready",
+        delay=0.0,
+        require_key="",
+    ):
         self.models, self.models_status = list(models), models_status
         self.fail_models, self.fail_completions = fail_models, fail_completions
         self.completion_status, self.completion_message = completion_status, completion_message
@@ -50,7 +59,9 @@ class FakeLlm:
                     outer.model_calls += 1
                     if outer.model_calls <= outer.fail_models:
                         return self._send(503, {"error": {"message": "Server is starting"}})
-                    return self._send(outer.models_status, {"object": "list", "data": [{"id": m} for m in outer.models]})
+                    return self._send(
+                        outer.models_status, {"object": "list", "data": [{"id": m} for m in outer.models]}
+                    )
                 self._send(404, {"error": {"message": "not found"}})
 
             def do_POST(self):

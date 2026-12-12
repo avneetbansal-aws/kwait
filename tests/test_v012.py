@@ -5,6 +5,7 @@ The scheduler and event messages are the texts quoted in those handoffs.
 
 from builders import NS, Cluster, FakeClock, deployment, event, pending_unschedulable, pod, waiting_pod
 from fake_llm import FakeLlm
+
 from kwait.diagnose import diagnose
 from kwait.llm import LlmConfig
 from kwait.status import PROGRESSING, evaluate
@@ -35,8 +36,18 @@ class Sequence(Cluster):
 def run(cluster, timeout=90, settle=None, **kw):
     clock = FakeClock()
     extra = {} if settle is None else {"settle": settle}
-    return wait(cluster.kube(), "deployment/web", NS, timeout=timeout, interval=2, stall=10,
-                clock=clock, sleep=clock.sleep, **extra, **kw)
+    return wait(
+        cluster.kube(),
+        "deployment/web",
+        NS,
+        timeout=timeout,
+        interval=2,
+        stall=10,
+        clock=clock,
+        sleep=clock.sleep,
+        **extra,
+        **kw,
+    )
 
 
 # ---- Bug 1: a crash-looping pod is briefly available between crashes
@@ -68,8 +79,11 @@ def test_healthy_deployment_is_ready_after_the_settle_period():
 
 
 def test_restart_during_settle_restarts_the_settle_period():
-    frames = [(deployment(), [running_pod("web-1", 0)]), (deployment(), [running_pod("web-1", 0)]),
-              (deployment(), [running_pod("web-1", 1, last={"reason": "Error", "exitCode": 1})])]
+    frames = [
+        (deployment(), [running_pod("web-1", 0)]),
+        (deployment(), [running_pod("web-1", 0)]),
+        (deployment(), [running_pod("web-1", 1, last={"reason": "Error", "exitCode": 1})]),
+    ]
     frames += [(deployment(), [running_pod("web-1", 1)])] * 10
     result = run(Sequence(frames), settle=6)
     assert result.exit_code == EXIT_READY and result.elapsed >= 10
@@ -89,7 +103,9 @@ def test_settle_zero_keeps_the_old_behaviour():
 
 # ---- Bug 2: taints from a system node pool hide the pod's own node selector
 
-EKS_SELECTOR = "0/2 nodes are available: 1 node(s) had untolerated taint(s), 1 node(s) didn't match Pod's node affinity/selector"
+EKS_SELECTOR = (
+    "0/2 nodes are available: 1 node(s) had untolerated taint(s), 1 node(s) didn't match Pod's node affinity/selector"
+)
 
 
 def first_cause(message):
@@ -98,7 +114,9 @@ def first_cause(message):
 
 
 def test_node_selector_ranks_above_taints_from_other_nodes():
-    causes = first_cause(EKS_SELECTOR + ". preemption: 0/2 nodes are available: 2 Preemption is not helpful for scheduling.")
+    causes = first_cause(
+        EKS_SELECTOR + ". preemption: 0/2 nodes are available: 2 Preemption is not helpful for scheduling."
+    )
     assert [c.code for c in causes] == ["affinity", "taints"]
 
 
@@ -109,8 +127,10 @@ def test_taints_stay_first_when_every_node_is_tainted():
 
 # ---- Finding 1: cloud capacity and extended resources
 
-GPU_MSG = ("0/2 nodes are available: 2 Insufficient cpu, 2 Insufficient memory, 2 Insufficient nvidia.com/gpu. "
-           "preemption: 0/2 nodes are available: 2 No preemption victims found for incoming pod.")
+GPU_MSG = (
+    "0/2 nodes are available: 2 Insufficient cpu, 2 Insufficient memory, 2 Insufficient nvidia.com/gpu. "
+    "preemption: 0/2 nodes are available: 2 No preemption victims found for incoming pod."
+)
 
 
 def test_extended_resource_ranks_above_cpu_and_memory():
@@ -122,12 +142,18 @@ def test_cloud_capacity_error_ranks_first_with_instance_types_and_zones():
     pods = [pending_unschedulable("web-1", GPU_MSG)]
     events = [
         event("web-1", "Nominated", "Pod should schedule on: nodeclaim/gpu-abcde"),
-        event("gpu-abcde", "InsufficientCapacityError",
-              "NodeClaim gpu-abcde event: creating instance, insufficient capacity, InsufficientInstanceCapacity: "
-              "We currently do not have sufficient g5.xlarge capacity in the Availability Zone you requested (us-west-2a).",
-              kind="NodeClaim"),
-        event("web-1", "InsufficientCapacityError",
-              "InsufficientInstanceCapacity: We currently do not have sufficient g6.xlarge capacity in the Availability Zone you requested (us-west-2b)."),
+        event(
+            "gpu-abcde",
+            "InsufficientCapacityError",
+            "NodeClaim gpu-abcde event: creating instance, insufficient capacity, InsufficientInstanceCapacity: "
+            "We currently do not have sufficient g5.xlarge capacity in the Availability Zone you requested (us-west-2a).",
+            kind="NodeClaim",
+        ),
+        event(
+            "web-1",
+            "InsufficientCapacityError",
+            "InsufficientInstanceCapacity: We currently do not have sufficient g6.xlarge capacity in the Availability Zone you requested (us-west-2b).",
+        ),
     ]
     causes = diagnose(Cluster(deployment(), pods=pods, events=events).kube(), deployment(available=0), NS)
     assert causes[0].code == "cloud-capacity"
@@ -137,6 +163,7 @@ def test_cloud_capacity_error_ranks_first_with_instance_types_and_zones():
 
 
 # ---- Finding 2: known vLLM Service name problem
+
 
 def test_vllm_service_named_vllm_gets_a_hint():
     p = waiting_pod("web-1", "CrashLoopBackOff", last={"reason": "Error", "exitCode": 1}, restarts=5)
@@ -158,6 +185,7 @@ def test_no_vllm_hint_when_service_links_are_disabled():
 
 # ---- Finding 3: timing fields
 
+
 def test_deployment_with_old_pod_still_counted_is_not_ready():
     # Recreate rollout just started: the controller saw the new spec, but the counts still describe the old pod.
     dep = deployment(generation=3, observed=3, updated=0, total=1, available=1)
@@ -172,6 +200,7 @@ def test_deployment_counts_ready_replicas():
 
 def test_first_completion_is_not_later_than_elapsed():
     from kwait.llm import probe as real_probe
+
     with FakeLlm(fail_completions=2) as s:
         clock = FakeClock()
 
@@ -179,8 +208,17 @@ def test_first_completion_is_not_later_than_elapsed():
             clock.now += 3.0  # the probe itself takes time
             return real_probe(cfg, base)
 
-        result = wait(Cluster(deployment(), pods=[running_pod("web-1", 0)]).kube(), "deployment/web", NS, timeout=60,
-                      interval=2, clock=clock, sleep=clock.sleep, llm=LlmConfig(url=s.url, timeout=5, connect_timeout=2),
-                      llm_probe=slow_probe, settle=0)
+        result = wait(
+            Cluster(deployment(), pods=[running_pod("web-1", 0)]).kube(),
+            "deployment/web",
+            NS,
+            timeout=60,
+            interval=2,
+            clock=clock,
+            sleep=clock.sleep,
+            llm=LlmConfig(url=s.url, timeout=5, connect_timeout=2),
+            llm_probe=slow_probe,
+            settle=0,
+        )
     assert result.exit_code == EXIT_READY
     assert result.llm.completion_at <= result.elapsed

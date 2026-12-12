@@ -2,9 +2,9 @@ import json
 import socket
 
 import pytest
-
 from builders import NS, Cluster, FakeClock, deployment
 from fake_llm import FakeLlm
+
 from kwait import cli
 from kwait.llm import LlmConfig, api_base, probe
 from kwait.waiter import EXIT_FAILED, EXIT_TIMEOUT, wait
@@ -83,7 +83,9 @@ def test_slow_first_completion():
 
 
 def test_server_error_is_reported_with_status_and_message():
-    with FakeLlm(fail_completions=99, completion_status=500, completion_message="CUDA error: illegal memory access") as s:
+    with FakeLlm(
+        fail_completions=99, completion_status=500, completion_message="CUDA error: illegal memory access"
+    ) as s:
         r = rung(s)
     assert r.cause.code == "llm-error" and "CUDA error" in r.cause.evidence
 
@@ -93,7 +95,9 @@ def test_connection_refused():
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     r = probe(cfg(f"http://127.0.0.1:{port}"), api_base(f"http://127.0.0.1:{port}"))
-    assert r.stage == "connect" and r.cause.code == "llm-unreachable"  # Windows reports a closed port as a timeout, Linux as a refusal
+    assert (
+        r.stage == "connect" and r.cause.code == "llm-unreachable"
+    )  # Windows reports a closed port as a timeout, Linux as a refusal
 
 
 def test_non_http_scheme_is_refused_without_opening_it(tmp_path):
@@ -103,15 +107,29 @@ def test_non_http_scheme_is_refused_without_opening_it(tmp_path):
     r = probe(cfg(url), api_base(url))
     assert r.stage == "connect" and not r.ok and "unsupported URL scheme" in r.cause.evidence
 
+
 # ---- inside the wait loop
+
 
 def run(server, resource_ready=True, timeout=120, **kw):
     clock = FakeClock()
     lines = []
     cluster = Cluster(deployment())
-    result = wait(cluster.kube(), "deployment/web", NS, timeout=timeout, interval=2, stall=kw.pop("stall", 10),
-                  progress=lines.append, report=lambda t: lines.append(t), clock=clock, sleep=clock.sleep, settle=kw.pop("settle", 0),
-                  llm=cfg(server.url, **kw.pop("llm", {})), **kw)
+    result = wait(
+        cluster.kube(),
+        "deployment/web",
+        NS,
+        timeout=timeout,
+        interval=2,
+        stall=kw.pop("stall", 10),
+        progress=lines.append,
+        report=lambda t: lines.append(t),
+        clock=clock,
+        sleep=clock.sleep,
+        settle=kw.pop("settle", 0),
+        llm=cfg(server.url, **kw.pop("llm", {})),
+        **kw,
+    )
     return result, lines
 
 
@@ -125,7 +143,7 @@ def test_pod_ready_but_completion_fails_until_warm():
 
 
 def test_pod_ready_and_completion_never_works_times_out_with_cause():
-    with FakeLlm(fail_completions=10 ** 6) as s:
+    with FakeLlm(fail_completions=10**6) as s:
         result, lines = run(s, timeout=20)
     assert result.exit_code == EXIT_TIMEOUT
     assert result.causes[0].code == "llm-loading"
@@ -144,8 +162,18 @@ def test_llm_is_not_probed_before_the_resource_is_ready():
         clock = FakeClock()
         steps = [deployment(available=0)] * 3 + [deployment()]
         cluster = Cluster(steps)
-        result = wait(cluster.kube(), "deployment/web", NS, timeout=60, interval=2, stall=30,
-                      clock=clock, sleep=clock.sleep, llm=cfg(s.url), settle=0)
+        result = wait(
+            cluster.kube(),
+            "deployment/web",
+            NS,
+            timeout=60,
+            interval=2,
+            stall=30,
+            clock=clock,
+            sleep=clock.sleep,
+            llm=cfg(s.url),
+            settle=0,
+        )
         assert result.outcome == "ready" and s.model_calls == 1
         assert result.llm.ready_at >= 6
 
@@ -158,9 +186,13 @@ def test_without_llm_options_nothing_changes():
 
 # ---- command line
 
+
 def test_cli_json_includes_llm_block(capsys, monkeypatch):
     with FakeLlm() as s:
-        code = cli.main(["deployment/web", "-n", NS, "--json", "--settle", "0", "--llm-url", s.url], kube=Cluster(deployment()).kube())
+        code = cli.main(
+            ["deployment/web", "-n", NS, "--json", "--settle", "0", "--llm-url", s.url],
+            kube=Cluster(deployment()).kube(),
+        )
     data = json.loads(capsys.readouterr().out)
     assert code == 0
     assert data["llm"]["highest_rung_passed"] == "completion" and data["llm"]["model"] == "tiny-model"
@@ -170,16 +202,28 @@ def test_cli_json_includes_llm_block(capsys, monkeypatch):
 def test_cli_reads_api_key_from_environment_and_never_prints_it(capsys, monkeypatch):
     monkeypatch.setenv("MY_KEY", "s3cret-value")
     with FakeLlm(require_key="s3cret-value") as s:
-        code = cli.main(["deployment/web", "-n", NS, "--settle", "0", "--llm-url", s.url, "--api-key-env", "MY_KEY"],
-                        kube=Cluster(deployment()).kube())
+        code = cli.main(
+            ["deployment/web", "-n", NS, "--settle", "0", "--llm-url", s.url, "--api-key-env", "MY_KEY"],
+            kube=Cluster(deployment()).kube(),
+        )
     out = capsys.readouterr()
     assert code == 0 and "s3cret-value" not in out.out + out.err
 
 
 def test_cli_missing_key_variable_is_an_error(capsys, monkeypatch):
     monkeypatch.delenv("NOPE", raising=False)
-    assert cli.main(["deployment/web", "--llm-url", "http://x", "--api-key-env", "NOPE"], kube=Cluster(deployment()).kube()) == 3
+    assert (
+        cli.main(
+            ["deployment/web", "--llm-url", "http://x", "--api-key-env", "NOPE"], kube=Cluster(deployment()).kube()
+        )
+        == 3
+    )
 
 
 def test_cli_rejects_both_url_and_service():
-    assert cli.main(["deployment/web", "--llm-url", "http://x", "--llm-service", "svc/a:80"], kube=Cluster(deployment()).kube()) == 3
+    assert (
+        cli.main(
+            ["deployment/web", "--llm-url", "http://x", "--llm-service", "svc/a:80"], kube=Cluster(deployment()).kube()
+        )
+        == 3
+    )

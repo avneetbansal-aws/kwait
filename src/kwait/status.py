@@ -71,7 +71,11 @@ def _statefulset(obj: dict) -> Status:
 
 def _daemonset(obj: dict) -> Status:
     st = obj.get("status") or {}
-    desired, ready, updated = _n(st.get("desiredNumberScheduled")), _n(st.get("numberReady")), _n(st.get("updatedNumberScheduled"))
+    desired, ready, updated = (
+        _n(st.get("desiredNumberScheduled")),
+        _n(st.get("numberReady")),
+        _n(st.get("updatedNumberScheduled")),
+    )
     summary = f"{ready}/{desired} ready, {updated} updated"
     if _generation_pending(obj):
         return Status(PROGRESSING, "waiting for the controller to see the new spec")

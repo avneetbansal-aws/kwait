@@ -27,18 +27,18 @@ LOADING_WORDS = re.compile(r"load|warm|not ready|starting|initializ|unavailable|
 
 @dataclass
 class LlmConfig:
-    url: str = ""                 # base URL, with or without /v1
-    service: str = ""             # svc/NAME:PORT, reached with kubectl port-forward
-    model: str = ""               # empty means: use the first model the server lists
-    api_key: str = ""             # read from the environment by the CLI, never printed
-    api: str = "chat"             # chat or completions
-    timeout: float = 60.0         # seconds allowed for one completion
+    url: str = ""  # base URL, with or without /v1
+    service: str = ""  # svc/NAME:PORT, reached with kubectl port-forward
+    model: str = ""  # empty means: use the first model the server lists
+    api_key: str = ""  # read from the environment by the CLI, never printed
+    api: str = "chat"  # chat or completions
+    timeout: float = 60.0  # seconds allowed for one completion
     connect_timeout: float = 5.0  # seconds allowed for connect and /v1/models
 
 
 @dataclass
 class Rung:
-    stage: str                    # connect, models or completion
+    stage: str  # connect, models or completion
     ok: bool
     status: Optional[int] = None
     detail: str = ""
@@ -52,18 +52,28 @@ class Rung:
 class LlmReport:
     base_url: str = ""
     model: str = ""
-    reached: str = "none"          # highest rung that passed
-    ready_at: Optional[float] = None       # when the Kubernetes resource became ready (seconds since start)
+    reached: str = "none"  # highest rung that passed
+    ready_at: Optional[float] = None  # when the Kubernetes resource became ready (seconds since start)
     completion_at: Optional[float] = None  # when the first completion succeeded
     attempts: int = 0
     sample: str = ""
 
     def as_dict(self) -> dict:
-        gap = None if self.ready_at is None or self.completion_at is None else round(self.completion_at - self.ready_at, 1)
-        return {"base_url": self.base_url, "model": self.model, "highest_rung_passed": self.reached,
-                "kubernetes_ready_at_seconds": None if self.ready_at is None else round(self.ready_at, 1),
-                "first_completion_at_seconds": None if self.completion_at is None else round(self.completion_at, 1),
-                "gap_seconds": gap, "attempts": self.attempts, "completion_sample": self.sample}
+        gap = (
+            None
+            if self.ready_at is None or self.completion_at is None
+            else round(self.completion_at - self.ready_at, 1)
+        )
+        return {
+            "base_url": self.base_url,
+            "model": self.model,
+            "highest_rung_passed": self.reached,
+            "kubernetes_ready_at_seconds": None if self.ready_at is None else round(self.ready_at, 1),
+            "first_completion_at_seconds": None if self.completion_at is None else round(self.completion_at, 1),
+            "gap_seconds": gap,
+            "attempts": self.attempts,
+            "completion_sample": self.sample,
+        }
 
 
 def api_base(url: str) -> str:
@@ -131,68 +141,163 @@ def probe(cfg: LlmConfig, base: str) -> Rung:
         status, text = _request("GET", base + "/models", cfg.api_key, None, cfg.connect_timeout)
     except (urllib.error.URLError, OSError) as exc:
         why = _net_failure(exc, cfg.connect_timeout)
-        return Rung("connect", False, None, why, time.monotonic() - started,
-                    cause=Cause("llm-unreachable", "The LLM endpoint does not answer", f"GET {base}/models: {why}"))
+        return Rung(
+            "connect",
+            False,
+            None,
+            why,
+            time.monotonic() - started,
+            cause=Cause("llm-unreachable", "The LLM endpoint does not answer", f"GET {base}/models: {why}"),
+        )
     if status in (401, 403):
-        return Rung("models", False, status, _error_message(text), time.monotonic() - started,
-                    cause=Cause("llm-auth", "The LLM endpoint rejected the API key", f"GET {base}/models returned HTTP {status}: {_error_message(text)}. Set --api-key-env to the name of the variable that holds the key."))
+        return Rung(
+            "models",
+            False,
+            status,
+            _error_message(text),
+            time.monotonic() - started,
+            cause=Cause(
+                "llm-auth",
+                "The LLM endpoint rejected the API key",
+                f"GET {base}/models returned HTTP {status}: {_error_message(text)}. Set --api-key-env to the name of the variable that holds the key.",
+            ),
+        )
     if status != 200:
         msg = _error_message(text)
         code = "llm-loading" if status == 503 or LOADING_WORDS.search(msg) else "llm-error"
-        title = "The server is up but says it is not ready (model still loading)" if code == "llm-loading" else "The LLM endpoint returned an error for /v1/models"
-        return Rung("models", False, status, msg, time.monotonic() - started,
-                    cause=Cause(code, title, f"GET {base}/models returned HTTP {status}: {msg}"))
+        title = (
+            "The server is up but says it is not ready (model still loading)"
+            if code == "llm-loading"
+            else "The LLM endpoint returned an error for /v1/models"
+        )
+        return Rung(
+            "models",
+            False,
+            status,
+            msg,
+            time.monotonic() - started,
+            cause=Cause(code, title, f"GET {base}/models returned HTTP {status}: {msg}"),
+        )
     try:
         listed = [m.get("id", "") for m in json.loads(text).get("data", []) if isinstance(m, dict)]
     except (ValueError, AttributeError):
         listed = []
     if not listed:
-        return Rung("models", False, status, "no models listed", time.monotonic() - started,
-                    cause=Cause("llm-model-missing", "The server lists no models", f"GET {base}/models returned HTTP 200 with an empty model list. The model may still be loading or not pulled yet."))
+        return Rung(
+            "models",
+            False,
+            status,
+            "no models listed",
+            time.monotonic() - started,
+            cause=Cause(
+                "llm-model-missing",
+                "The server lists no models",
+                f"GET {base}/models returned HTTP 200 with an empty model list. The model may still be loading or not pulled yet.",
+            ),
+        )
     model = cfg.model or listed[0]
     if cfg.model and cfg.model not in listed:
         shown = ", ".join(listed[:5]) + (" ..." if len(listed) > 5 else "")
-        return Rung("models", False, status, "model not listed", time.monotonic() - started, model=model,
-                    cause=Cause("llm-model-missing", f'The server does not list the model "{cfg.model}"', f"GET {base}/models lists: {shown}"))
+        return Rung(
+            "models",
+            False,
+            status,
+            "model not listed",
+            time.monotonic() - started,
+            model=model,
+            cause=Cause(
+                "llm-model-missing",
+                f'The server does not list the model "{cfg.model}"',
+                f"GET {base}/models lists: {shown}",
+            ),
+        )
 
     # Rung 3: a real completion.
     if cfg.api == "completions":
         path, body = "/completions", {"model": model, "prompt": PROMPT, "max_tokens": 8, "temperature": 0}
     else:
-        path, body = "/chat/completions", {"model": model, "messages": [{"role": "user", "content": PROMPT}],
-                                           "max_tokens": 8, "temperature": 0, "stream": False}
+        path, body = (
+            "/chat/completions",
+            {
+                "model": model,
+                "messages": [{"role": "user", "content": PROMPT}],
+                "max_tokens": 8,
+                "temperature": 0,
+                "stream": False,
+            },
+        )
     t0 = time.monotonic()
     try:
         status, text = _request("POST", base + path, cfg.api_key, body, cfg.timeout)
     except (urllib.error.URLError, OSError) as exc:
         why = _net_failure(exc, cfg.timeout)
         slow = why.startswith("no answer")
-        return Rung("completion", False, None, why, time.monotonic() - t0, model=model, cause=Cause(
-            "llm-slow" if slow else "llm-unreachable",
-            "The model is listed but the first completion is very slow or hangs" if slow else "The connection broke during the completion",
-            f"POST {base}{path}: {why}. A first request can take long while kernels compile or caches warm up. Raise --llm-timeout to see whether it finishes."))
+        return Rung(
+            "completion",
+            False,
+            None,
+            why,
+            time.monotonic() - t0,
+            model=model,
+            cause=Cause(
+                "llm-slow" if slow else "llm-unreachable",
+                "The model is listed but the first completion is very slow or hangs"
+                if slow
+                else "The connection broke during the completion",
+                f"POST {base}{path}: {why}. A first request can take long while kernels compile or caches warm up. Raise --llm-timeout to see whether it finishes.",
+            ),
+        )
     seconds = time.monotonic() - t0
     if status != 200:
         msg = _error_message(text)
         if status in (401, 403):
-            cause = Cause("llm-auth", "The LLM endpoint rejected the API key", f"POST {base}{path} returned HTTP {status}: {msg}")
+            cause = Cause(
+                "llm-auth", "The LLM endpoint rejected the API key", f"POST {base}{path} returned HTTP {status}: {msg}"
+            )
         elif status == 404 or "not found" in msg.lower() and "model" in msg.lower():
-            cause = Cause("llm-model-missing", f'The server has no model "{model}" to answer with', f"POST {base}{path} returned HTTP {status}: {msg}")
+            cause = Cause(
+                "llm-model-missing",
+                f'The server has no model "{model}" to answer with',
+                f"POST {base}{path} returned HTTP {status}: {msg}",
+            )
         elif status == 503 or LOADING_WORDS.search(msg):
-            cause = Cause("llm-loading", "The model is listed but the server cannot complete yet", f"POST {base}{path} returned HTTP {status}: {msg}")
+            cause = Cause(
+                "llm-loading",
+                "The model is listed but the server cannot complete yet",
+                f"POST {base}{path} returned HTTP {status}: {msg}",
+            )
         else:
-            cause = Cause("llm-error", "The completion request failed", f"POST {base}{path} returned HTTP {status}: {msg}")
+            cause = Cause(
+                "llm-error", "The completion request failed", f"POST {base}{path} returned HTTP {status}: {msg}"
+            )
         return Rung("completion", False, status, msg, seconds, model=model, cause=cause)
     try:
         data = json.loads(text)
         choice = data["choices"][0]
         message = choice.get("message") or {}
-        answer = (message.get("content") or choice.get("text") or message.get("reasoning_content") or message.get("reasoning") or "")
+        answer = (
+            message.get("content")
+            or choice.get("text")
+            or message.get("reasoning_content")
+            or message.get("reasoning")
+            or ""
+        )
     except (ValueError, KeyError, IndexError, TypeError, AttributeError):
         answer = ""
     if not str(answer).strip():
-        return Rung("completion", False, status, "empty answer", seconds, model=model, cause=Cause(
-            "llm-empty", "The server answered HTTP 200 but the completion is empty", f"POST {base}{path} returned no text in choices[0] ({_error_message(text)[:120]})"))
+        return Rung(
+            "completion",
+            False,
+            status,
+            "empty answer",
+            seconds,
+            model=model,
+            cause=Cause(
+                "llm-empty",
+                "The server answered HTTP 200 but the completion is empty",
+                f"POST {base}{path} returned no text in choices[0] ({_error_message(text)[:120]})",
+            ),
+        )
     return Rung("completion", True, status, "ok", seconds, model=model, sample=" ".join(str(answer).split())[:80])
 
 
@@ -216,8 +321,11 @@ class PortForward:
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             self.local = s.getsockname()[1]
-        argv = ["kubectl"] + (["--context", self.context] if self.context else []) + [
-            "-n", self.namespace, "port-forward", self.target, f"{self.local}:{self.port}", "--address", "127.0.0.1"]
+        argv = (
+            ["kubectl"]
+            + (["--context", self.context] if self.context else [])
+            + ["-n", self.namespace, "port-forward", self.target, f"{self.local}:{self.port}", "--address", "127.0.0.1"]
+        )
         self.proc = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # nosec B603 # argument list, no shell
         self.started = time.monotonic()
         time.sleep(1.0)

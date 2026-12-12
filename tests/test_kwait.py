@@ -1,9 +1,21 @@
 import json
 
 import pytest
+from builders import (
+    NS,
+    Cluster,
+    FakeClock,
+    custom_resource,
+    deployment,
+    endpoint_slice,
+    event,
+    pending_unschedulable,
+    pod,
+    replicaset,
+    service,
+    waiting_pod,
+)
 
-from builders import (NS, Cluster, FakeClock, custom_resource, deployment, endpoint_slice, event,
-                      pending_unschedulable, pod, replicaset, service, waiting_pod)
 from kwait import cli
 from kwait.diagnose import diagnose
 from kwait.status import FAILED, PROGRESSING, READY, evaluate
@@ -13,13 +25,25 @@ from kwait.waiter import EXIT_ERROR, EXIT_FAILED, EXIT_READY, EXIT_TIMEOUT, wait
 def run(cluster, resource="deployment/web", timeout=60, **kw):
     clock = FakeClock()
     lines, reports = [], []
-    result = wait(cluster.kube(), resource, NS, timeout=timeout, interval=2, stall=kw.pop("stall", 10),
-                  progress=lines.append, report=reports.append, clock=clock, sleep=clock.sleep,
-                  settle=kw.pop("settle", 0), **kw)
+    result = wait(
+        cluster.kube(),
+        resource,
+        NS,
+        timeout=timeout,
+        interval=2,
+        stall=kw.pop("stall", 10),
+        progress=lines.append,
+        report=reports.append,
+        clock=clock,
+        sleep=clock.sleep,
+        settle=kw.pop("settle", 0),
+        **kw,
+    )
     return result, lines, reports
 
 
 # ---- readiness evaluation
+
 
 def test_healthy_deployment_is_ready():
     result, lines, _ = run(Cluster(deployment()))
@@ -28,47 +52,90 @@ def test_healthy_deployment_is_ready():
 
 
 def test_progress_line_prints_only_when_state_changes():
-    steps = [deployment(updated=1, available=0, total=3), deployment(updated=1, available=0, total=3),
-             deployment(updated=2, available=1, total=3), deployment()]
+    steps = [
+        deployment(updated=1, available=0, total=3),
+        deployment(updated=1, available=0, total=3),
+        deployment(updated=2, available=1, total=3),
+        deployment(),
+    ]
     result, lines, _ = run(Cluster(steps))
     assert result.outcome == "ready"
     assert len(lines) == 3  # the repeated second poll prints nothing
 
 
-@pytest.mark.parametrize("obj,state", [
-    (deployment(updated=3, total=4, available=3), PROGRESSING),
-    (deployment(generation=2, observed=1), PROGRESSING),
-    (deployment(replicas=0, updated=0, total=0, available=0), READY),
-    (deployment(available=1, conditions=[{"type": "Progressing", "status": "False", "reason": "ProgressDeadlineExceeded"}]), FAILED),
-    ({"kind": "Job", "status": {"conditions": [{"type": "Complete", "status": "True"}]}}, READY),
-    ({"kind": "Job", "status": {"conditions": [{"type": "Failed", "status": "True", "reason": "BackoffLimitExceeded"}]}}, FAILED),
-    ({"kind": "Job", "spec": {"completions": 2}, "status": {"succeeded": 1, "active": 1}}, PROGRESSING),
-    ({"kind": "DaemonSet", "status": {"desiredNumberScheduled": 3, "numberReady": 3, "updatedNumberScheduled": 3}}, READY),
-    ({"kind": "DaemonSet", "status": {"desiredNumberScheduled": 3, "numberReady": 2, "updatedNumberScheduled": 3}}, PROGRESSING),
-    ({"kind": "StatefulSet", "spec": {"replicas": 2}, "status": {"readyReplicas": 2, "updatedReplicas": 2}}, READY),
-    ({"kind": "StatefulSet", "spec": {"replicas": 2}, "status": {"readyReplicas": 1, "updatedReplicas": 2}}, PROGRESSING),
-    (pod(), READY),
-    (pod(ready=False), PROGRESSING),
-    (pod(phase="Failed", ready=False), FAILED),
-    (pod(phase="Succeeded", ready=False), READY),
-    (custom_resource("True"), READY),
-    (custom_resource("False", "Provisioning", "waiting for storage"), PROGRESSING),
-    ({"kind": "Database", "status": {"conditions": [{"type": "Stalled", "status": "True", "reason": "Invalid"}]}}, FAILED),
-    ({"kind": "Database"}, PROGRESSING),
-])
+@pytest.mark.parametrize(
+    "obj,state",
+    [
+        (deployment(updated=3, total=4, available=3), PROGRESSING),
+        (deployment(generation=2, observed=1), PROGRESSING),
+        (deployment(replicas=0, updated=0, total=0, available=0), READY),
+        (
+            deployment(
+                available=1,
+                conditions=[{"type": "Progressing", "status": "False", "reason": "ProgressDeadlineExceeded"}],
+            ),
+            FAILED,
+        ),
+        ({"kind": "Job", "status": {"conditions": [{"type": "Complete", "status": "True"}]}}, READY),
+        (
+            {
+                "kind": "Job",
+                "status": {"conditions": [{"type": "Failed", "status": "True", "reason": "BackoffLimitExceeded"}]},
+            },
+            FAILED,
+        ),
+        ({"kind": "Job", "spec": {"completions": 2}, "status": {"succeeded": 1, "active": 1}}, PROGRESSING),
+        (
+            {
+                "kind": "DaemonSet",
+                "status": {"desiredNumberScheduled": 3, "numberReady": 3, "updatedNumberScheduled": 3},
+            },
+            READY,
+        ),
+        (
+            {
+                "kind": "DaemonSet",
+                "status": {"desiredNumberScheduled": 3, "numberReady": 2, "updatedNumberScheduled": 3},
+            },
+            PROGRESSING,
+        ),
+        ({"kind": "StatefulSet", "spec": {"replicas": 2}, "status": {"readyReplicas": 2, "updatedReplicas": 2}}, READY),
+        (
+            {"kind": "StatefulSet", "spec": {"replicas": 2}, "status": {"readyReplicas": 1, "updatedReplicas": 2}},
+            PROGRESSING,
+        ),
+        (pod(), READY),
+        (pod(ready=False), PROGRESSING),
+        (pod(phase="Failed", ready=False), FAILED),
+        (pod(phase="Succeeded", ready=False), READY),
+        (custom_resource("True"), READY),
+        (custom_resource("False", "Provisioning", "waiting for storage"), PROGRESSING),
+        (
+            {
+                "kind": "Database",
+                "status": {"conditions": [{"type": "Stalled", "status": "True", "reason": "Invalid"}]},
+            },
+            FAILED,
+        ),
+        ({"kind": "Database"}, PROGRESSING),
+    ],
+)
 def test_evaluate(obj, state):
     assert evaluate(obj).state == state
 
 
 # ---- diagnosis cases
 
+
 def top(cluster, obj, **kw):
     return diagnose(cluster.kube(), obj, NS, **kw)
 
 
 def test_image_pull_failure():
-    pods = [waiting_pod("web-abc-1", "ImagePullBackOff", 'Back-off pulling image "web:nope"', image="web:nope"),
-            waiting_pod("web-abc-2", "ErrImagePull", "manifest unknown", image="web:nope")]
+    pods = [
+        waiting_pod("web-abc-1", "ImagePullBackOff", 'Back-off pulling image "web:nope"', image="web:nope"),
+        waiting_pod("web-abc-2", "ErrImagePull", "manifest unknown", image="web:nope"),
+    ]
     causes = top(Cluster(deployment(), pods=pods), deployment(available=0))
     assert causes[0].code == "image-pull"
     assert "web:nope" in causes[0].evidence
@@ -94,8 +161,10 @@ def test_config_error():
 
 
 def test_insufficient_cpu_is_ranked_by_node_count():
-    msg = ("0/5 nodes are available: 3 Insufficient cpu, 2 node(s) had untolerated taint {dedicated: gpu}. "
-           "preemption: 0/5 nodes are available: 5 Preemption is not helpful for scheduling.")
+    msg = (
+        "0/5 nodes are available: 3 Insufficient cpu, 2 node(s) had untolerated taint {dedicated: gpu}. "
+        "preemption: 0/5 nodes are available: 5 Preemption is not helpful for scheduling."
+    )
     pods = [pending_unschedulable("web-abc-1", msg)]
     causes = top(Cluster(deployment(), pods=pods), deployment(available=0))
     assert [c.code for c in causes] == ["insufficient-resources", "taints"]
@@ -125,8 +194,11 @@ def test_unbound_pvc_names_the_claim_and_storage_class():
 
 
 def test_failing_readiness_probe_shows_path_and_message():
-    p = pod("web-abc-1", ready=False, spec_extra={"containers": [
-        {"name": "app", "readinessProbe": {"httpGet": {"path": "/healthz", "port": 8080}}}]})
+    p = pod(
+        "web-abc-1",
+        ready=False,
+        spec_extra={"containers": [{"name": "app", "readinessProbe": {"httpGet": {"path": "/healthz", "port": 8080}}}]},
+    )
     ev = [event("web-abc-1", "Unhealthy", "Readiness probe failed: HTTP probe failed with statuscode: 503")]
     c = top(Cluster(deployment(), pods=[p], events=ev), deployment(available=0))[0]
     assert c.code == "probe-failing"
@@ -134,7 +206,9 @@ def test_failing_readiness_probe_shows_path_and_message():
 
 
 def test_quota_exceeded_from_replicaset_condition():
-    msg = 'pods "web-abc-x" is forbidden: exceeded quota: team-quota, requested: pods=1, used: pods=10, limited: pods=10'
+    msg = (
+        'pods "web-abc-x" is forbidden: exceeded quota: team-quota, requested: pods=1, used: pods=10, limited: pods=10'
+    )
     rs = replicaset(conditions=[{"type": "ReplicaFailure", "status": "True", "message": msg}])
     c = top(Cluster(deployment(), rs=[rs]), deployment(available=0))[0]
     assert c.code == "quota-exceeded" and "team-quota" in c.evidence
@@ -155,8 +229,18 @@ def test_custom_resource_reports_reason_and_message():
 
 
 def test_readiness_gate_unmet():
-    p = pod("web-abc-1", ready=False, spec_extra={"readinessGates": [{"conditionType": "target-health.elbv2.k8s.aws/tg-1"}]},
-            conditions=[{"type": "target-health.elbv2.k8s.aws/tg-1", "status": "False", "message": "Target registration in progress"}])
+    p = pod(
+        "web-abc-1",
+        ready=False,
+        spec_extra={"readinessGates": [{"conditionType": "target-health.elbv2.k8s.aws/tg-1"}]},
+        conditions=[
+            {
+                "type": "target-health.elbv2.k8s.aws/tg-1",
+                "status": "False",
+                "message": "Target registration in progress",
+            }
+        ],
+    )
     p["status"]["containerStatuses"][0]["ready"] = True
     c = top(Cluster(deployment(), pods=[p]), deployment(available=0))[0]
     assert c.code == "readiness-gate" and "Target registration" in c.evidence
@@ -170,6 +254,7 @@ def test_hard_errors_rank_above_symptoms():
 
 
 # ---- ready but not able
+
 
 def endpoint_cluster(slices):
     return Cluster(deployment(), pods=[pod(f"web-abc-{i}") for i in range(3)], services=[service()], slices=slices)
@@ -200,8 +285,14 @@ def test_service_with_other_selector_is_ignored():
 
 # ---- exit codes and loop behavior
 
+
 def test_failed_deployment_exits_one_with_cause():
-    dep = deployment(available=1, conditions=[{"type": "Progressing", "status": "False", "reason": "ProgressDeadlineExceeded", "message": "deadline"}])
+    dep = deployment(
+        available=1,
+        conditions=[
+            {"type": "Progressing", "status": "False", "reason": "ProgressDeadlineExceeded", "message": "deadline"}
+        ],
+    )
     result, _, _ = run(Cluster(dep, pods=[waiting_pod("p", "ImagePullBackOff", "no", image="x:1")]))
     assert result.exit_code == EXIT_FAILED
     assert result.causes[0].code == "image-pull"
@@ -241,6 +332,7 @@ def test_kwait_never_calls_a_mutating_kubectl_verb():
 
 # ---- command line
 
+
 def test_cli_json_output(capsys):
     code = cli.main(["deploy", "web", "-n", NS, "--json", "--settle", "0"], kube=Cluster(deployment()).kube())
     out = capsys.readouterr()
@@ -251,8 +343,10 @@ def test_cli_json_output(capsys):
 
 def test_cli_text_failure_output(capsys):
     pods = [waiting_pod("p", "ImagePullBackOff", "no", image="x:1")]
-    code = cli.main(["deployment/web", "-n", NS, "--timeout", "1", "--interval", "1", "--stall", "0"],
-                    kube=Cluster(deployment(available=0), pods=pods).kube())
+    code = cli.main(
+        ["deployment/web", "-n", NS, "--timeout", "1", "--interval", "1", "--stall", "0"],
+        kube=Cluster(deployment(available=0), pods=pods).kube(),
+    )
     text = capsys.readouterr().out
     assert code == 2
     assert "Most likely cause: The container image cannot be pulled" in text
@@ -271,20 +365,23 @@ def test_validating_admission_policy_denial():
 
 
 def test_same_create_failure_for_many_pods_is_reported_once():
-    msgs = [f'Error creating: pods "web-{i}" is forbidden: violates PodSecurity "restricted:latest": privileged' for i in range(5)]
-    ev = [event('web-abc', 'FailedCreate', m, kind='ReplicaSet') for m in msgs]
+    msgs = [
+        f'Error creating: pods "web-{i}" is forbidden: violates PodSecurity "restricted:latest": privileged'
+        for i in range(5)
+    ]
+    ev = [event("web-abc", "FailedCreate", m, kind="ReplicaSet") for m in msgs]
     causes = top(Cluster(deployment(), rs=[replicaset()], events=ev), deployment(available=0))
-    assert [c.code for c in causes] == ['pod-security']
-    assert not causes[0].evidence.startswith('Error creating')
+    assert [c.code for c in causes] == ["pod-security"]
+    assert not causes[0].evidence.startswith("Error creating")
 
 
 def test_exit_137_with_memory_limit_is_reported_as_likely_oom():
-    pods = [waiting_pod('web-abc-1', 'CrashLoopBackOff', last={'reason': 'Error', 'exitCode': 137}, restarts=3)]
-    pods[0]['spec']['containers'][0]['resources'] = {'limits': {'memory': '40Mi'}}
+    pods = [waiting_pod("web-abc-1", "CrashLoopBackOff", last={"reason": "Error", "exitCode": 137}, restarts=3)]
+    pods[0]["spec"]["containers"][0]["resources"] = {"limits": {"memory": "40Mi"}}
     c = top(Cluster(deployment(), pods=pods), deployment(available=0))[0]
-    assert c.code == 'oom-killed' and 'SIGKILL' in c.title and '40Mi' in c.evidence
+    assert c.code == "oom-killed" and "SIGKILL" in c.title and "40Mi" in c.evidence
 
 
 def test_exit_137_without_memory_limit_stays_a_crash_loop():
-    pods = [waiting_pod('web-abc-1', 'CrashLoopBackOff', last={'reason': 'Error', 'exitCode': 137}, restarts=3)]
-    assert top(Cluster(deployment(), pods=pods), deployment(available=0))[0].code == 'crash-loop'
+    pods = [waiting_pod("web-abc-1", "CrashLoopBackOff", last={"reason": "Error", "exitCode": 137}, restarts=3)]
+    assert top(Cluster(deployment(), pods=pods), deployment(available=0))[0].code == "crash-loop"

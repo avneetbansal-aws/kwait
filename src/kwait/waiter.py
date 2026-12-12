@@ -8,13 +8,23 @@ from typing import Callable, Optional
 
 from .diagnose import Cause, diagnose, endpoint_problems
 from .kube import Kube, KubectlError
-from .llm import LlmConfig, LlmReport, PortForward, api_base, probe as llm_probe_default
+from .llm import LlmConfig, LlmReport, PortForward, api_base
+from .llm import probe as llm_probe_default
 from .status import ENDPOINT_KINDS, FAILED, PROGRESSING, READY, WORKLOAD_KINDS, evaluate
 
 EXIT_READY, EXIT_FAILED, EXIT_TIMEOUT, EXIT_ERROR = 0, 1, 2, 3
 
 # Causes that will not fix themselves. Used only with --fail-fast.
-TERMINAL_CODES = {"llm-auth", "image-pull", "config-error", "quota-exceeded", "webhook-denied", "policy-denied", "pod-security", "oom-killed"}
+TERMINAL_CODES = {
+    "llm-auth",
+    "image-pull",
+    "config-error",
+    "quota-exceeded",
+    "webhook-denied",
+    "policy-denied",
+    "pod-security",
+    "oom-killed",
+}
 
 
 @dataclass
@@ -100,8 +110,26 @@ def wait(
         # No kubectl call may run past the timeout plus a short grace period for the final explanation.
         kube.set_deadline(clock() + timeout + deadline_grace(timeout), clock)
     try:
-        return _wait(kube, resource, namespace, timeout, interval, stall, endpoints, fail_fast, progress, report,
-                     clock, sleep, llm, llm_probe, forward_factory, context, forward_holder, settle)
+        return _wait(
+            kube,
+            resource,
+            namespace,
+            timeout,
+            interval,
+            stall,
+            endpoints,
+            fail_fast,
+            progress,
+            report,
+            clock,
+            sleep,
+            llm,
+            llm_probe,
+            forward_factory,
+            context,
+            forward_holder,
+            settle,
+        )
     finally:
         if hasattr(kube, "set_deadline"):
             kube.set_deadline(None)
@@ -114,8 +142,26 @@ def deadline_grace(timeout: float) -> float:
     return min(10.0, max(2.0, timeout * 0.1))
 
 
-def _wait(kube, resource, namespace, timeout, interval, stall, endpoints, fail_fast, progress, report,
-          clock, sleep, llm, llm_probe, forward_factory, context, forward_holder, settle) -> Result:
+def _wait(
+    kube,
+    resource,
+    namespace,
+    timeout,
+    interval,
+    stall,
+    endpoints,
+    fail_fast,
+    progress,
+    report,
+    clock,
+    sleep,
+    llm,
+    llm_probe,
+    forward_factory,
+    context,
+    forward_holder,
+    settle,
+) -> Result:
     llm_report = LlmReport() if llm else None
     llm_causes: list = []
     start = clock()
@@ -161,7 +207,11 @@ def _wait(kube, resource, namespace, timeout, interval, stall, endpoints, fail_f
         if kind in WORKLOAD_KINDS:
             settle_for = max(settle, float((obj.get("spec") or {}).get("minReadySeconds") or 0))
         settling = False
-        if state == READY and settle_for > 0 and (kind in WORKLOAD_KINDS or kind == "Pod" and (obj.get("status") or {}).get("phase") == "Running"):
+        if (
+            state == READY
+            and settle_for > 0
+            and (kind in WORKLOAD_KINDS or kind == "Pod" and (obj.get("status") or {}).get("phase") == "Running")
+        ):
             restarts = restart_counts(kube, obj, namespace)
             restarted = any(restarts.get(k, 0) > v for k, v in restart_snapshot.items())
             if ready_since is None or restarted:

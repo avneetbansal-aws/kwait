@@ -30,8 +30,10 @@ def main():
         runs.append((res.parent.name, json.loads(res.read_text(encoding="utf-8"))))
     runs.sort(key=lambda r: [int(x) for x in r[1]["versions"]["server"].lstrip("v").split(".")])
     heads = [r[1]["versions"]["server"] for r in runs]
-    lines = ["| Scenario | Expected (exit code, first cause) | " + " | ".join(f"Actual on {h}" for h in heads) + " |",
-             "| --- | --- | " + " | ".join("---" for _ in heads) + " |"]
+    lines = [
+        "| Scenario | Expected (exit code, first cause) | " + " | ".join(f"Actual on {h}" for h in heads) + " |",
+        "| --- | --- | " + " | ".join("---" for _ in heads) + " |",
+    ]
     base = runs[0][1]["scenarios"]
     for i, row in enumerate(base):
         link = f"[{row['title']}](docs/e2e/{runs[len(runs) // 2][0]}/{row['id']}.txt)"
@@ -40,9 +42,14 @@ def main():
     total = len(base)
     matched = [sum(1 for r in run["scenarios"] if r["status"] == "match") for _, run in runs]
     skipped = [sum(1 for r in run["scenarios"] if r["status"] == "skipped") for _, run in runs]
-    summary = ", ".join(f"{m} of {total - s} run on {h}" + (f" ({s} heavy skipped)" if s else "") for m, s, h in zip(matched, skipped, heads))
+    summary = ", ".join(
+        f"{m} of {total - s} run on {h}" + (f" ({s} heavy skipped)" if s else "")
+        for m, s, h in zip(matched, skipped, heads)
+    )
     kubectl = runs[0][1]["versions"]["client"]
-    block = "\n".join([START, f"Scenarios that matched the expected result: {summary}. kubectl client {kubectl}.", "", *lines, END])
+    block = "\n".join(
+        [START, f"Scenarios that matched the expected result: {summary}. kubectl client {kubectl}.", "", *lines, END]
+    )
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     head, rest = readme.split(START, 1)
     _, tail = rest.split(END, 1)
