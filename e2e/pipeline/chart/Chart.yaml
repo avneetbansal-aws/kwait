@@ -1,0 +1,5 @@
+apiVersion: v2
+name: web
+description: Two-replica nginx deployment used by the pipeline gate tests
+version: 0.1.0
+appVersion: "1.27"

@@ -1,0 +1,162 @@
+name: dynamic
+on:
+  workflow_dispatch:
+    inputs:
+      node_image:
+        description: "kind node image"
+        required: false
+        default: "kindest/node:v1.34.11"
+  # TEMPORARY: runs on pushes to the working branch only. FEAT-004 removes this trigger.
+  push:
+    branches: [dynamic-tests]
+permissions: {}
+env:
+  NODE_IMAGE: ${{ inputs.node_image || 'kindest/node:v1.34.11' }}
+jobs:
+  behaviour:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e .
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          version: v0.31.0
+          cluster_name: kwait
+          node_image: ${{ env.NODE_IMAGE }}
+      - name: Run behaviour scenarios
+        run: python e2e/run.py --set dynamic --group behaviour --out docs/e2e/dynamic-behaviour-v1.34.11
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: dynamic-behaviour
+          path: docs/e2e/
+  scale:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e .
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          version: v0.31.0
+          cluster_name: kwait
+          node_image: ${{ env.NODE_IMAGE }}
+          config: e2e/kind-scale.yaml
+      - name: Show cluster size
+        run: |
+          kubectl get nodes
+          echo "nodes: $(kubectl get nodes --no-headers | wc -l)"
+          echo "pods before: $(kubectl get pods -A --no-headers | wc -l)"
+      - name: Run scale scenarios
+        run: python e2e/run.py --set dynamic --group scale --out docs/e2e/dynamic-scale-v1.34.11
+      - name: Show pod count after
+        if: always()
+        run: |
+          echo "pods after: $(kubectl get pods -A --no-headers | wc -l)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: dynamic-scale
+          path: docs/e2e/
+  pipeline:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e .
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          version: v0.31.0
+          cluster_name: kwait
+          node_image: ${{ env.NODE_IMAGE }}
+      - uses: azure/setup-helm@b9e51907a09c216f16ebe8536097933489208112 # v4.3.0
+        with:
+          version: v3.18.4
+      - name: Print helm version
+        run: helm version --short
+      # Expected: kubectl apply of a healthy deployment, gate exits 0 (step succeeds).
+      - name: kubectl apply, healthy
+        id: kubectl_healthy
+        continue-on-error: true
+        run: |
+          kubectl create ns pipe-apply-ok
+          kubectl apply -n pipe-apply-ok -f e2e/pipeline/healthy.yaml
+          bash e2e/pipeline/gate.sh kubectl-healthy "kubectl apply gate, healthy deployment" 0 none pipe-apply-ok 120 deployment/web
+      # Expected: kubectl apply of a deployment with a missing image tag, gate exits 2,
+      # first cause image-pull (step fails, cause printed on stderr).
+      - name: kubectl apply, broken image
+        id: kubectl_broken
+        continue-on-error: true
+        run: |
+          kubectl create ns pipe-apply-bad
+          kubectl apply -n pipe-apply-bad -f e2e/pipeline/broken.yaml
+          bash e2e/pipeline/gate.sh kubectl-broken "kubectl apply gate, missing image tag" 2 image-pull pipe-apply-bad 90 deployment/web
+      # Expected: helm install of the good chart without --wait, gate exits 0.
+      - name: helm install, good image
+        id: helm_install
+        continue-on-error: true
+        run: |
+          helm install web ./e2e/pipeline/chart -n pipe-helm --create-namespace
+          bash e2e/pipeline/gate.sh helm-install "helm install gate, good image" 0 none pipe-helm 120 deployment/web
+      # Expected: helm upgrade to a missing image tag, gate exits 2, first cause image-pull.
+      - name: helm upgrade, broken image
+        id: helm_upgrade_broken
+        continue-on-error: true
+        run: |
+          helm upgrade web ./e2e/pipeline/chart -n pipe-helm --set image.tag=does-not-exist-9
+          bash e2e/pipeline/gate.sh helm-upgrade-broken "helm upgrade gate, missing image tag" 2 image-pull pipe-helm 90 deployment/web
+      # Expected: helm upgrade back to the good tag, gate exits 0.
+      - name: helm upgrade, good image
+        id: helm_upgrade_good
+        continue-on-error: true
+        run: |
+          helm upgrade web ./e2e/pipeline/chart -n pipe-helm --set image.tag=1.27
+          bash e2e/pipeline/gate.sh helm-upgrade-good "helm upgrade gate, good image" 0 none pipe-helm 180 deployment/web
+      - name: Assert every gate matched its expectation
+        if: always()
+        env:
+          OUT_HEALTHY: ${{ steps.kubectl_healthy.outcome }}
+          OUT_BROKEN: ${{ steps.kubectl_broken.outcome }}
+          OUT_INSTALL: ${{ steps.helm_install.outcome }}
+          OUT_UP_BROKEN: ${{ steps.helm_upgrade_broken.outcome }}
+          OUT_UP_GOOD: ${{ steps.helm_upgrade_good.outcome }}
+        run: |
+          status=0
+          check() { [ "$2" = "$3" ] || { echo "step outcome for $1 was $3, expected $2"; status=1; }; }
+          check kubectl-healthy success "$OUT_HEALTHY"
+          check kubectl-broken failure "$OUT_BROKEN"
+          check helm-install success "$OUT_INSTALL"
+          check helm-upgrade-broken failure "$OUT_UP_BROKEN"
+          check helm-upgrade-good success "$OUT_UP_GOOD"
+          python e2e/pipeline_record.py docs/e2e/dynamic-pipeline-v1.34.11 "$(helm version --short)" || status=1
+          exit $status
+      - name: Clean up namespaces
+        if: always()
+        run: kubectl delete ns pipe-apply-ok pipe-apply-bad pipe-helm --wait=false --ignore-not-found
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: dynamic-pipeline
+          path: docs/e2e/
