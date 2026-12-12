@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,14 +7,23 @@ name = "kwait"
 dynamic = ["version"]
 description = "Wait until a Kubernetes resource is ready, and say why when it is not."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "Avneet Bansal" }]
 keywords = ["kubernetes", "kubectl", "rollout", "readiness", "devops"]
 classifiers = [
-  "License :: OSI Approved :: MIT License",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Development Status :: 4 - Beta",
   "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: System Administrators",
+  "Operating System :: OS Independent",
   "Topic :: System :: Systems Administration",
 ]
 dependencies = []
@@ -27,6 +36,9 @@ kwait = "kwait.cli:run"
 
 [project.urls]
 Homepage = "https://github.com/avneetbansal-aws/kwait"
+Source = "https://github.com/avneetbansal-aws/kwait"
+Issues = "https://github.com/avneetbansal-aws/kwait/issues"
+Changelog = "https://github.com/avneetbansal-aws/kwait/blob/main/CHANGELOG.md"
 
 [tool.setuptools.dynamic]
 version = { attr = "kwait.__version__" }
