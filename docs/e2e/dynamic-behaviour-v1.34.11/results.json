@@ -19,7 +19,7 @@
         "cause_title": null,
         "evidence": null,
         "summary": "1/1 available, 1 updated",
-        "elapsed_seconds": 14.8,
+        "elapsed_seconds": 16.6,
         "all_causes": [],
         "llm": null
       },
@@ -45,7 +45,7 @@
         "cause_title": "The container keeps crashing",
         "evidence": "container \"app\" last exit: Error (exit code 1), restarts 1",
         "summary": "1/1 available, 1 updated, checking that it stays ready for 60s",
-        "elapsed_seconds": 120.3,
+        "elapsed_seconds": 120.2,
         "all_causes": [
           "crash-loop"
         ],
@@ -69,19 +69,21 @@
       "actual": {
         "exit": 2,
         "outcome": "timeout",
-        "cause": null,
-        "cause_title": null,
-        "evidence": null,
-        "summary": "1/1 available, 1 updated, checking that it stays ready for 10s",
+        "cause": "probe-failing",
+        "cause_title": "The readiness probe is failing",
+        "evidence": "container \"app\" (exec command sh -c test $(( $(date +%s) / 5 % 2 )) -eq 0): Readiness probe failed:",
+        "summary": "0/1 available, 1 updated",
         "elapsed_seconds": 90.2,
-        "all_causes": [],
+        "all_causes": [
+          "probe-failing"
+        ],
         "llm": null
       },
       "metrics": null,
       "cluster_note": null,
       "runs": 1,
-      "runs_matched": 0,
-      "status": "mismatch",
+      "runs_matched": 1,
+      "status": "match",
       "note": ""
     }
   ]

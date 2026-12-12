@@ -1,0 +1,88 @@
+{
+  "versions": {
+    "client": "v1.37.1",
+    "server": "v1.34.11"
+  },
+  "scenarios": [
+    {
+      "id": "crash-after-settle",
+      "title": "Container serves for 40 s, then exits (default settle)",
+      "kind": "crash after the settle period",
+      "expected": {
+        "exit": 0,
+        "cause": null
+      },
+      "actual": {
+        "exit": 0,
+        "outcome": "ready",
+        "cause": null,
+        "cause_title": null,
+        "evidence": null,
+        "summary": "1/1 available, 1 updated",
+        "elapsed_seconds": 14.8,
+        "all_causes": [],
+        "llm": null
+      },
+      "metrics": null,
+      "cluster_note": null,
+      "runs": 1,
+      "runs_matched": 1,
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "crash-after-settle-high",
+      "title": "Container serves for 40 s, then exits (--settle 60)",
+      "kind": "crash after the settle period",
+      "expected": {
+        "exit": 2,
+        "cause": "crash-loop"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "crash-loop",
+        "cause_title": "The container keeps crashing",
+        "evidence": "container \"app\" last exit: Error (exit code 1), restarts 1",
+        "summary": "1/1 available, 1 updated, checking that it stays ready for 60s",
+        "elapsed_seconds": 120.3,
+        "all_causes": [
+          "crash-loop"
+        ],
+        "llm": null
+      },
+      "metrics": null,
+      "cluster_note": null,
+      "runs": 1,
+      "runs_matched": 1,
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "flapping-readiness",
+      "title": "Readiness passes for 5 s, fails for 5 s, repeatedly",
+      "kind": "flapping readiness",
+      "expected": {
+        "exit": 2,
+        "cause": "probe-failing"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": null,
+        "cause_title": null,
+        "evidence": null,
+        "summary": "1/1 available, 1 updated, checking that it stays ready for 10s",
+        "elapsed_seconds": 90.2,
+        "all_causes": [],
+        "llm": null
+      },
+      "metrics": null,
+      "cluster_note": null,
+      "runs": 1,
+      "runs_matched": 0,
+      "status": "mismatch",
+      "note": ""
+    }
+  ]
+}

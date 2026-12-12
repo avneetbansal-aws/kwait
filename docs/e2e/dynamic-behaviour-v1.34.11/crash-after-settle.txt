@@ -4,8 +4,8 @@
 
 ## progress and explanations (stderr)
 [0s] deployment/web: 0/1 available, 1 updated
-[4s] deployment/web: 1/1 available, 1 updated, checking that it stays ready for 10s
-[14s] deployment/web: 1/1 available, 1 updated
+[6s] deployment/web: 1/1 available, 1 updated, checking that it stays ready for 10s
+[16s] deployment/web: 1/1 available, 1 updated
 
 ## result (stdout)
 {
@@ -15,7 +15,7 @@
   "name": "web",
   "namespace": "kw-crash-after-settle",
   "summary": "1/1 available, 1 updated",
-  "elapsed_seconds": 14.8,
+  "elapsed_seconds": 16.6,
   "causes": []
 }
 
