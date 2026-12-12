@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from scenarios import SCENARIOS as DEFAULT_SCENARIOS  # noqa: E402
 
 SHIM = """#!/bin/sh
-echo "$@" >> "$KW_SHIM_LOG"
+printf '%s\\n' "$*" >> "$KW_SHIM_LOG"
 exec "$KW_REAL_KUBECTL" "$@"
 """
 RSS_WRAPPER = (
