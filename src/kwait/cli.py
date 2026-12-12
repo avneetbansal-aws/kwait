@@ -122,6 +122,9 @@ def main(argv: Optional[list] = None, kube: Optional[Kube] = None) -> int:
     def say(text: str) -> None:
         print(clean(text), file=out, flush=True)
 
+    context = args.context or kube.current_context()
+    say(f"Context: {context or 'unknown'}")
+
     result = wait(
         kube,
         resource,
@@ -138,6 +141,7 @@ def main(argv: Optional[list] = None, kube: Optional[Kube] = None) -> int:
         context=args.context,
     )
 
+    result.context = context
     if args.json:
         print(json.dumps(result.as_dict(), indent=2))
     elif result.outcome == "ready":

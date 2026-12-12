@@ -174,7 +174,11 @@ class Cluster:
         self.nodes = nodes  # None means the identity cannot list nodes
         self.argvs = []
 
+    context = "kind-test"
+
     def runner(self, argv):
+        if argv[1:3] == ["config", "current-context"]:
+            return 0, self.context + "\n", ""
         self.calls += 1
         self.argvs.append(argv)
         assert argv[0] == "kubectl" and "get" in argv

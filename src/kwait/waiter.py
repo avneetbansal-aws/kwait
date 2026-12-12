@@ -39,6 +39,7 @@ class Result:
     elapsed: float = 0.0
     causes: list = field(default_factory=list)
     llm: Optional[LlmReport] = None
+    context: str = ""
 
     def as_dict(self) -> dict:
         data = {
@@ -47,6 +48,7 @@ class Result:
             "kind": self.kind,
             "name": self.name,
             "namespace": self.namespace,
+            "context": clean(self.context),
             "summary": clean(self.summary),
             "elapsed_seconds": round(self.elapsed, 1),
             "causes": [c.as_dict() for c in self.causes],

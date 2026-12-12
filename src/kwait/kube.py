@@ -8,6 +8,8 @@ import subprocess  # nosec B404 # kubectl is run with argument lists only
 import time
 from typing import Callable, Optional
 
+from .sanitize import clean
+
 Runner = Callable[[list], "tuple[int, str, str]"]
 
 CALL_LIMIT = 60.0  # seconds one kubectl call may take when no deadline is set
@@ -48,6 +50,17 @@ class Kube:
 
     def set_deadline(self, at: Optional[float], clock: Callable[[], float] = time.monotonic) -> None:
         self.deadline = None if at is None else (clock, at)
+
+    def current_context(self) -> str:
+        """The context kubectl will use: --context when given, else `kubectl config current-context`. Read only."""
+        if self.context:
+            return self.context
+        argv = ["kubectl", "config", "current-context"]
+        try:
+            rc, out, _ = _subprocess_runner(argv, 10.0) if self._own_runner else self.runner(argv)
+        except KubectlError:
+            return ""
+        return clean(out).strip() if rc == 0 else ""
 
     def get(self, *args: str, namespace: Optional[str] = None) -> dict:
         argv = ["kubectl"]
