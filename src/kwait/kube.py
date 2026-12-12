@@ -88,13 +88,17 @@ class Kube:
             text = (err or out).strip()
             raise KubectlError(text or "kubectl failed", not_found="NotFound" in text)
         try:
-            return json.loads(out)
+            data = json.loads(out)
         except ValueError:
             raise KubectlError("kubectl did not return JSON")
+        if not isinstance(data, dict):
+            raise KubectlError("kubectl did not return a JSON object")
+        return data
 
     def items(self, *args: str, namespace: Optional[str] = None) -> list:
         """Like get, but returns [] when the list cannot be read (for example RBAC)."""
         try:
-            return self.get(*args, namespace=namespace).get("items", [])
+            items = self.get(*args, namespace=namespace).get("items", [])
         except KubectlError:
             return []
+        return [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []
