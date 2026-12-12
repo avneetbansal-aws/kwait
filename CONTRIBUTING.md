@@ -17,6 +17,8 @@ pip install -e ".[test]"
 pytest
 ```
 
+Formatting is checked in CI with ruff 0.17.7. To run the same check locally, install that version and run `ruff format --check src tests e2e && ruff check --select I src tests e2e`.
+
 The real-cluster scenarios need a disposable cluster. See `e2e/README.md`.
 
 ## Releases
