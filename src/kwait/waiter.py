@@ -72,6 +72,14 @@ def format_causes(causes: list, limit: int = 3) -> str:
     return "\n".join(lines)
 
 
+FLIP_MIN = 2
+
+
+def flapping_cause(flips: int) -> Cause:
+    evidence = f"readiness went from ready to not ready {flips} times during the wait and never stayed ready"
+    return Cause("probe-failing", "The readiness probe is failing", evidence, [])
+
+
 def restart_counts(kube: Kube, obj: dict, namespace: str) -> dict:
     """Map of pod/container to restart count for the pods of this resource."""
     if obj.get("kind") == "Pod":
@@ -176,6 +184,8 @@ def _wait(
     ready_since: Optional[float] = None
     restart_snapshot: dict = {}
     last_causes: list = []  # the most recent non-empty explanation, kept for the final result
+    was_ready = False  # whether the resource looked ready on the previous poll
+    flips = 0  # times it went from ready to not ready, to explain a resource that never stays ready
 
     while True:
         elapsed = clock() - start
@@ -209,6 +219,8 @@ def _wait(
         settle_for = settle
         if kind in WORKLOAD_KINDS:
             settle_for = max(settle, float((obj.get("spec") or {}).get("minReadySeconds") or 0))
+        flips += was_ready and state != READY
+        was_ready = state == READY
         settling = False
         if (
             state == READY
@@ -309,6 +321,8 @@ def _wait(
             final = causes_now()
             cut_short = getattr(kube, "deadline_hits", 0) > hits
             result.causes = last_causes if last_causes and (cut_short or not final) else final
+            if not result.causes and flips >= FLIP_MIN:
+                result.causes = [flapping_cause(flips)]
             result.elapsed = clock() - start
             return result
 

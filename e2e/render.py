@@ -7,6 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 START, END = "<!-- scenarios:start -->", "<!-- scenarios:end -->"
+DYN_START, DYN_END = "<!-- dynamic:start -->", "<!-- dynamic:end -->"
 
 
 def cell_expected(exp):
@@ -22,6 +23,41 @@ def cell_actual(row):
     if row["status"] == "match":
         return "match" if runs == 1 else f"match ({runs} of {runs} runs)"
     return f"**MISMATCH** {text}" + (f" ({row['runs_matched']} of {runs} runs matched)" if runs > 1 else "")
+
+
+def dynamic_rows():
+    rows = []
+    for res in sorted((ROOT / "docs" / "e2e").glob("dynamic-*/results.json")):
+        data = json.loads(res.read_text(encoding="utf-8"))
+        for row in data["scenarios"]:
+            metrics = row.get("metrics") or {}
+            wall = metrics.get("wall_seconds", row["actual"].get("elapsed_seconds"))
+            peak = metrics.get("peak_rss_mb")
+            link = f"[{row['title']}](docs/e2e/{res.parent.name}/{row['id']}.txt)"
+            rows.append(
+                f"| {link} | {cell_expected(row['expected'])} | {cell_actual(row)} | "
+                f"{'' if wall is None else wall} | {metrics.get('kubectl_calls', '')} | "
+                f"{'' if peak is None else f'{peak} MB'} |"
+            )
+    return rows
+
+
+def render_dynamic(readme):
+    if DYN_START not in readme:
+        return readme
+    rows = dynamic_rows()
+    block = "\n".join(
+        [
+            DYN_START,
+            "| Scenario | Expected (exit code, first cause) | Actual | Wall seconds | kubectl calls | Peak memory |",
+            "| --- | --- | --- | --- | --- | --- |",
+            *rows,
+            DYN_END,
+        ]
+    )
+    head, rest = readme.split(DYN_START, 1)
+    _, tail = rest.split(DYN_END, 1)
+    return head + block + tail
 
 
 def main():
@@ -53,7 +89,7 @@ def main():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     head, rest = readme.split(START, 1)
     _, tail = rest.split(END, 1)
-    (ROOT / "README.md").write_text(head + block + tail, encoding="utf-8")
+    (ROOT / "README.md").write_text(render_dynamic(head + block + tail), encoding="utf-8")
     print(summary)
 
 
