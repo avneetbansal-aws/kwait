@@ -10,7 +10,7 @@ from typing import Optional
 
 from . import __version__
 from .kube import Kube
-from .llm import LlmConfig
+from .llm import LlmConfig, sends_key_in_clear
 from .sanitize import clean
 from .waiter import EXIT_ERROR, format_causes, wait
 
@@ -83,6 +83,13 @@ def main(argv: Optional[list] = None, kube: Optional[Kube] = None) -> int:
             if not key:
                 print(f"kwait: environment variable {args.api_key_env} is not set", file=sys.stderr)
                 return EXIT_ERROR
+        if args.llm_url and sends_key_in_clear(args.llm_url, key):
+            print(
+                "kwait: refusing to send the API key over plain http to a host that is not on this machine. "
+                "Use an https URL, or reach the server with --llm-service.",
+                file=sys.stderr,
+            )
+            return EXIT_ERROR
         llm = LlmConfig(
             url=args.llm_url or "",
             service=args.llm_service or "",

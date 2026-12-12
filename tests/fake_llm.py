@@ -24,11 +24,13 @@ class FakeLlm:
         answer="ready",
         delay=0.0,
         require_key="",
+        echo_request=False,
     ):
         self.models, self.models_status = list(models), models_status
         self.fail_models, self.fail_completions = fail_models, fail_completions
         self.completion_status, self.completion_message = completion_status, completion_message
         self.answer, self.delay, self.require_key = answer, delay, require_key
+        self.echo_request = echo_request  # error bodies repeat the request headers, as some servers and proxies do
         self.model_calls = self.completion_calls = 0
         outer = self
 
@@ -37,6 +39,8 @@ class FakeLlm:
                 pass
 
             def _send(self, status, body):
+                if outer.echo_request and status >= 400:
+                    body = {"error": {"message": f"{body['error']['message']} request headers: {dict(self.headers)}"}}
                 raw = json.dumps(body).encode()
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")

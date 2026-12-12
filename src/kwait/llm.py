@@ -8,6 +8,7 @@ The ladder has three rungs. Each rung needs the one below it.
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import re
 import socket
@@ -100,9 +101,24 @@ class _SameOriginRedirects(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+def is_loopback(host: str) -> bool:
+    if host.lower() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def sends_key_in_clear(url: str, key: str) -> bool:
+    """True when an API key would travel over plain http to a host that is not on this machine."""
+    parsed = urlparse(url)
+    return bool(key) and parsed.scheme.lower() == "http" and not is_loopback(parsed.hostname or "")
+
+
 def _opener(url: str):
     host = urlparse(url).hostname or ""
-    if host in ("127.0.0.1", "localhost", "::1"):
+    if is_loopback(host):
         return urllib.request.build_opener(urllib.request.ProxyHandler({}), _SameOriginRedirects)
     return urllib.request.build_opener(_SameOriginRedirects)
 
@@ -121,9 +137,14 @@ def _request(method: str, url: str, key: str, body: Optional[dict], timeout: flo
     req = urllib.request.Request(url, data=data, method=method, headers=headers)
     try:
         with _opener(url).open(req, timeout=timeout) as resp:
-            return resp.status, resp.read(MAX_BODY).decode("utf-8", "replace")
+            return resp.status, _redact(resp.read(MAX_BODY).decode("utf-8", "replace"), key)
     except urllib.error.HTTPError as exc:
-        return exc.code, exc.read(MAX_BODY).decode("utf-8", "replace")
+        return exc.code, _redact(exc.read(MAX_BODY).decode("utf-8", "replace"), key)
+
+
+def _redact(text: str, key: str) -> str:
+    """A server may echo the request or the Authorization header in an error body. The key never leaves here."""
+    return text.replace(key, "[redacted]") if key else text
 
 
 def _error_message(text: str) -> str:

@@ -89,11 +89,11 @@ def test_redirect_within_the_same_origin_is_followed():
     server = serve(Both)
     holder["port"] = server.server_address[1]
     try:
-        status, text = llm._request("GET", f"http://127.0.0.1:{holder['port']}/old", "k", None, 5)
+        status, text = llm._request("GET", f"http://127.0.0.1:{holder['port']}/old", "key-12345", None, 5)
     finally:
         stop(server)
     assert status == 200 and "ok" in text
-    assert seen == [("/new", "Bearer k")]
+    assert seen == [("/new", "Bearer key-12345")]
 
 
 def test_response_body_is_capped(monkeypatch):
