@@ -22,6 +22,7 @@ def make_target(seen):
             pass
 
         def do_GET(self):
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
             seen.append((self.path, self.headers.get("Authorization")))
             raw = b'{"ok": true}'
             self.send_response(200)
@@ -40,6 +41,9 @@ def make_redirector(location_for):
             pass
 
         def do_GET(self):
+            # Read the request body first. A server that closes with unread data makes Windows reset the
+            # connection, and the client can then see the reset instead of the redirect.
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
             self.send_response(302)
             self.send_header("Location", location_for(self.path))
             self.send_header("Content-Length", "0")
