@@ -141,3 +141,18 @@ def test_oom_with_odd_memory_limit_still_reports():
         },
     }
     assert [c.code for c in _deployment_with({"items": [pod]})] == ["oom-killed"]
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "0/2 nodes are available: 2 insufficient cpu.",
+        "0/2 nodes are available: 2 INSUFFICIENT memory",
+        "InsuffiCient m/mory\n",
+        "insufficient",
+    ],
+)
+def test_insufficient_in_any_letter_case(message):
+    # Found by Atheris: the match was case-insensitive but the split was not, so this raised IndexError.
+    causes = dg._scheduling_causes(pending_unschedulable("p", message), Cluster(None).kube(), "demo")
+    assert causes[0].code == "insufficient-resources"
