@@ -7,7 +7,6 @@ from builders import NS, Cluster, deployment
 from fake_llm import FakeLlm
 
 from kwait import cli
-from kwait.llm import is_loopback, sends_key_in_clear
 
 KEY = "sk-test-0123456789abcdef"
 
@@ -37,15 +36,21 @@ def test_plain_http_with_key_to_a_remote_host_is_refused(capsys, monkeypatch, ur
     ["http://127.0.0.1:8000", "http://127.9.9.9", "http://localhost:8000", "http://LOCALHOST", "http://[::1]:8000"],
 )
 def test_loopback_http_is_allowed_with_key(url):
+    from kwait.llm import sends_key_in_clear
+
     assert sends_key_in_clear(url, KEY) is False
 
 
 def test_https_and_no_key_are_allowed():
+    from kwait.llm import sends_key_in_clear
+
     assert sends_key_in_clear("https://llm.example.com", KEY) is False
     assert sends_key_in_clear("http://llm.example.com", "") is False
 
 
 def test_is_loopback():
+    from kwait.llm import is_loopback
+
     assert is_loopback("127.1.2.3") and is_loopback("::1") and is_loopback("localhost")
     assert not is_loopback("128.0.0.1") and not is_loopback("example.com") and not is_loopback("")
 

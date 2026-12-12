@@ -6,7 +6,6 @@ import pytest
 from builders import NS, Cluster, deployment, event, pod, replicaset, waiting_pod
 
 from kwait import cli
-from kwait.sanitize import clean
 
 COLOUR = "\x1b[31mRED\x1b[0m"
 TITLE = "\x1b]0;owned\x07"  # OSC sequence that sets the terminal title
@@ -28,6 +27,8 @@ def run_cli(capsys, cluster, extra=()):
 
 
 def test_clean_keeps_tab_and_newline_and_drops_sequences():
+    from kwait.sanitize import clean
+
     assert clean("a\tb\nc") == "a\tb\nc"
     assert clean(NASTY) == "RED text end"
     assert clean(COLOUR) == "RED"
