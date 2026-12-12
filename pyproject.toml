@@ -29,7 +29,7 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
-test = ["pytest"]
+test = ["pytest", "hypothesis", "atheris; sys_platform == 'linux' and python_version < '3.13'"]
 
 [project.scripts]
 kwait = "kwait.cli:run"
