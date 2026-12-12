@@ -8,13 +8,17 @@ All notable changes are listed here. The format follows Keep a Changelog and the
 - Control characters (except tab and newline) are removed from cluster text and LLM server text before it is printed and before it is written to the JSON result. This covers admission policy and webhook messages, pod waiting and terminated messages, event messages, condition messages, scheduler messages and LLM error bodies. Before, an escape sequence in an admission policy message or a pod waiting message was printed unchanged in the Evidence line.
 - A plain `http` LLM URL is refused when an API key is set, unless the host is loopback (`127.0.0.0/8`, `::1`, `localhost`). Exit code 3. `--llm-service` is not affected.
 - The API key is replaced in server error text, so a server that repeats the Authorization header in an error body does not put the key into the output or the JSON result.
+- The API key is also replaced when a server returns it JSON-escaped (a key with a quote or backslash), and in connection error text.
+- A redirect to another scheme, host or port is not followed, so the API key does not follow it. Response bodies are read up to 1 MiB.
 - A resource, namespace, context or `--llm-service` value that starts with a dash is refused by kwait itself with exit code 3. Before, only the argument parser stopped most of these, and `--namespace=-A` got through.
 
 ### Added
 - The kubectl context is the first line of output. Without `--context` it is read with `kubectl config current-context`. With `--json`, stdout stays one JSON document: the context is the `context` field and the first line on stderr.
 
+### Release
+- A release workflow builds the sdist and wheel, writes a CycloneDX SBOM and SHA256SUMS, attests build provenance, and publishes the files with a GitHub release when a `v*` tag is pushed.
 ### Documentation
-- `SECURITY.md` now states that the LLM check opens network connections and sends the key to the address given, and lists the minimal read-only permissions and the optional extra reads. The permissions are also in the README.
+- `SECURITY.md` now states that the LLM check opens network connections and sends the key to the address given, and lists the minimal read-only permissions, the optional extra reads and what `--llm-service` needs. The permissions are also in the README.
 - README "Compared with other tools": added the krew plugin why-blocked, and stated that kwait is the CI gate that waits and explains, with no accuracy claim against the other tools.
 ## 0.1.3 - 2026-12-12
 

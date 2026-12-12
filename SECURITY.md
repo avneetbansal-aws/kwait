@@ -8,7 +8,7 @@ Without the LLM options, kwait opens no network connection of its own. It starts
 
 The LLM check does open connections. With `--llm-url`, kwait sends HTTP requests (`GET /v1/models` and a `POST` for a short completion) to the address given. When `--api-key-env` is set, the key is sent in an `Authorization` header to that address, and to no other. kwait refuses a plain `http` address together with an API key unless the host is loopback (`127.0.0.0/8`, `::1` or `localhost`), and exits with code 3. A redirect to another scheme, host or port is not followed, so the key does not follow it. The key is never printed or written to the JSON result, and the key value is replaced in any error text that a server returns.
 
-With `--llm-service`, kwait starts `kubectl port-forward` bound to `127.0.0.1` and sends the requests through that local port. The key, when set, goes to the Service through the tunnel. This needs the `create` verb on `pods/portforward`, which is more than read access. Leave `--llm-service` unused when the identity must stay read-only.
+With `--llm-service`, kwait starts `kubectl port-forward` bound to `127.0.0.1` and sends the requests through that local port. The key, when set, goes to the Service through the tunnel. This needs the `create` verb on `pods/portforward`, which is more than read access. Because kubectl resolves a Service target to a pod, it also needs `get` on `services` and `get` and `list` on `pods`. That list comes from how kubectl works and has not been tested with a limited identity. Leave `--llm-service` unused when the identity must stay read-only.
 
 ## Permissions
 

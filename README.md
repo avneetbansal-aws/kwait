@@ -198,7 +198,7 @@ kwait runs `kubectl get` with the current context. The minimal read-only permiss
 
 Optional reads, each skipped when denied, add checks. `get` on `nodes` and on `nodepools.karpenter.sh` serves the scheduling checks. `get` on `persistentvolumeclaims` and on `storageclasses` serves the unbound volume check. With `--endpoints`, `get` on `services` and `endpointslices` is added. To wait for another kind, the identity needs `get` on that kind.
 
-`--llm-service` starts `kubectl port-forward`, which needs `create` on `pods/portforward`. `--llm-url` sends the API key to the address given and refuses plain `http` with a key unless the host is loopback. See `SECURITY.md`.
+`--llm-service` starts `kubectl port-forward svc/NAME`, which needs `create` on `pods/portforward`. Because kubectl resolves a Service target to a pod, it also needs `get` on `services` and `get` and `list` on `pods`. That list comes from how kubectl works and has not been tested with a limited identity. `--llm-url` sends the API key to the address given and refuses plain `http` with a key unless the host is loopback. See `SECURITY.md`.
 ## What it does not do
 
 It does not fix anything. It does not read container logs. It does not use an LLM, so it works offline and gives the same answer for the same cluster state. A Service is matched to a workload by comparing its selector with the pod template labels, so a Service whose selector matches nothing is not reported.
@@ -226,7 +226,7 @@ kwait answers one question for one resource: is it ready yet, and if not, what i
 | [kubectl-why-pending](https://github.com/SaiRohithGuntupally/kubectl-why-pending) (krew `why-pending`) | Re-run the scheduler's filters for a Pending pod | No | Scheduling only | No | One pod |
 | [kubectl-why-fail](https://github.com/iyedM/kubectl-why-fail) (krew `why-fail`) | Plain-language cause for a failing pod, about ten common failure modes | No | Yes | No | One pod |
 | [k8sgpt](https://github.com/k8sgpt-ai/k8sgpt) | Scan a cluster with rule-based analyzers, optionally explain the findings with an LLM (`--explain`), also as an operator and an MCP server | No | Yes, per analyzer | Only for `--explain` | Whole cluster or filtered kinds |
-| [why-blocked](https://github.com/opensource-alison/why-blocked) (krew why-blocked) | Check manifests against security rules before they are applied | No | Reports rule violations, not a live rollout | No | Manifests |
+| [why-blocked](https://github.com/opensource-alison/why-blocked) (krew `why-blocked`) | Check manifests against security rules, and read a rejected `kubectl apply` message to name the admission system that blocked it (`diagnose`) | No | Yes, for a rejected apply and for rule violations, not for a rollout that stalls after admission | No | Manifests and the text of an apply error |
 | [HolmesGPT](https://github.com/HolmesGPT/holmesgpt) | AI agent that investigates incidents across Kubernetes, logs, metrics and other sources | No | Yes, through an LLM | Yes | Incident across many systems |
 | [Popeye](https://github.com/derailed/popeye) | Lint live resources for misconfiguration | No | Reports problems, not one rollout | No | Whole cluster |
 | kwait | Wait for one resource, and explain once with a ranked cause when it stalls or times out | Yes | Yes, ranked, with evidence | No | One resource, its pods, and optionally its Services and an LLM endpoint |
