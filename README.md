@@ -80,9 +80,12 @@ These runs use kind v1.34.11 in GitHub Actions through `.github/workflows/dynami
 <!-- dynamic:start -->
 | Scenario | Expected (exit code, first cause) | Actual | Wall seconds | kubectl calls | Peak memory |
 | --- | --- | --- | --- | --- | --- |
-| [Container serves for 40 s, then exits (default settle)](docs/e2e/dynamic-behaviour-v1.34.11/crash-after-settle.txt) | 0, - | match | 14.8 |  |  |
-| [Container serves for 40 s, then exits (--settle 60)](docs/e2e/dynamic-behaviour-v1.34.11/crash-after-settle-high.txt) | 2, crash-loop | match | 120.3 |  |  |
-| [Readiness passes for 5 s, fails for 5 s, repeatedly](docs/e2e/dynamic-behaviour-v1.34.11/flapping-readiness.txt) | 2, probe-failing | **MISMATCH** 2, - | 90.2 |  |  |
+| [Container serves for 40 s, then exits (default settle)](docs/e2e/dynamic-behaviour-v1.34.11/crash-after-settle.txt) | 0, - | match | 16.6 |  |  |
+| [Container serves for 40 s, then exits (--settle 60)](docs/e2e/dynamic-behaviour-v1.34.11/crash-after-settle-high.txt) | 2, crash-loop | match | 120.2 |  |  |
+| [Readiness passes for 5 s, fails for 5 s, repeatedly](docs/e2e/dynamic-behaviour-v1.34.11/flapping-readiness.txt) | 2, probe-failing | match | 90.2 |  |  |
+| [Container serves for 40 s, then exits (default settle)](docs/e2e/dynamic-behaviour-v1.34.11-before-fix/crash-after-settle.txt) | 0, - | match | 14.8 |  |  |
+| [Container serves for 40 s, then exits (--settle 60)](docs/e2e/dynamic-behaviour-v1.34.11-before-fix/crash-after-settle-high.txt) | 2, crash-loop | match | 120.3 |  |  |
+| [Readiness passes for 5 s, fails for 5 s, repeatedly](docs/e2e/dynamic-behaviour-v1.34.11-before-fix/flapping-readiness.txt) | 2, probe-failing | **MISMATCH** 2, - | 90.2 |  |  |
 | [kubectl apply gate, healthy deployment](docs/e2e/dynamic-pipeline-v1.34.11/kubectl-healthy.txt) | 0, - | match | 14.6 |  |  |
 | [kubectl apply gate, missing image tag](docs/e2e/dynamic-pipeline-v1.34.11/kubectl-broken.txt) | 2, image-pull | match | 90.2 |  |  |
 | [helm install gate, good image](docs/e2e/dynamic-pipeline-v1.34.11/helm-install.txt) | 0, - | match | 12.5 |  |  |
@@ -94,7 +97,7 @@ These runs use kind v1.34.11 in GitHub Actions through `.github/workflows/dynami
 
 The crash that happens after the settle period was reproduced. A container that becomes ready and crashes 40 seconds later was reported as ready after 14.8 seconds with the default `--settle`, so the late crash was not caught. With `--settle 60` kwait exited with code 2 and the cause crash-loop after 120.3 seconds, with the evidence "restarts 1".
 
-The flapping readiness scenario did not match. A probe that passes for 5 seconds and fails for 5 seconds never stayed ready for the 10 second stability check, so kwait did not report ready and exited with code 2 at the timeout, which is the correct exit code. The first cause was expected to be probe-failing, but kwait reported no cause, because the Deployment was available at the moment of the timeout. The recording shows the deployment becoming available ten times in 90 seconds, each time followed by not ready. This is a documented limitation: kwait diagnoses the state at the timeout and keeps no history of earlier flaps.
+The flapping readiness scenario did not match on the first recorded run. A probe that passes for 5 seconds and fails for 5 seconds never stayed ready for the 10 second stability check, so kwait did not report ready and exited with code 2 at the timeout, which is the correct exit code. The first cause was expected to be probe-failing, but kwait reported no cause, because the Deployment was available at the moment of the timeout and no rule matched. That recording is kept in [docs/e2e/dynamic-behaviour-v1.34.11-before-fix](docs/e2e/dynamic-behaviour-v1.34.11-before-fix/flapping-readiness.txt). Now, when a wait times out with no other cause and the resource went from ready to not ready at least twice, kwait reports probe-failing with the number of flips as evidence. A unit test covers this case. The second recorded run matched, but the timeout fell in a not-ready phase there, so the existing probe rule explained it and the new rule was not needed in that run.
 
 At 300 healthy pods kwait reported ready after 77.7 seconds with 41 kubectl calls and a peak memory of 79.6 MB. With a fraction of the 300 pods crashing it reached the 600 second timeout with 296 kubectl calls and 76.8 MB, and the first cause was crash-loop, as expected.
 

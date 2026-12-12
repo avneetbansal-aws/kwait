@@ -6,9 +6,6 @@ on:
         description: "kind node image"
         required: false
         default: "kindest/node:v1.34.11"
-  # TEMPORARY: runs on pushes to the working branch only. FEAT-004 removes this trigger.
-  push:
-    branches: [dynamic-tests]
 permissions: {}
 env:
   NODE_IMAGE: ${{ inputs.node_image || 'kindest/node:v1.34.11' }}
