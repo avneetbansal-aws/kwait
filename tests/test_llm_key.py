@@ -26,7 +26,7 @@ def run(capsys, monkeypatch, url, *extra):
     ["http://llm.example.com:8000", "http://10.0.0.5/v1", "HTTP://203.0.113.7", "http://[2001:db8::1]:80"],
 )
 def test_plain_http_with_key_to_a_remote_host_is_refused(capsys, monkeypatch, url):
-    code, out, err = run(capsys, monkeypatch, url)
+    code, out, err = run(capsys, monkeypatch, url, "--timeout", "1", "--interval", "0.2")
     assert code == 3
     assert "plain http" in err and KEY not in out + err
 
