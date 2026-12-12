@@ -20,11 +20,105 @@ with atheris.instrument_imports():
 BUILTIN_KINDS = ["Pod", "Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Job"]
 
 
-def _json(fdp):
-    try:
-        return json.loads(fdp.ConsumeUnicodeNoSurrogates(fdp.ConsumeIntInRange(0, 4000)))
-    except ValueError:
+VOCABULARY = [
+    "kind",
+    "metadata",
+    "name",
+    "labels",
+    "spec",
+    "status",
+    "conditions",
+    "type",
+    "reason",
+    "message",
+    "replicas",
+    "readyReplicas",
+    "generation",
+    "observedGeneration",
+    "containers",
+    "containerStatuses",
+    "initContainerStatuses",
+    "state",
+    "waiting",
+    "terminated",
+    "lastState",
+    "ready",
+    "restartCount",
+    "exitCode",
+    "resources",
+    "limits",
+    "memory",
+    "volumes",
+    "persistentVolumeClaim",
+    "claimName",
+    "nodeSelector",
+    "affinity",
+    "nodeAffinity",
+    "requiredDuringSchedulingIgnoredDuringExecution",
+    "nodeSelectorTerms",
+    "matchExpressions",
+    "matchFields",
+    "key",
+    "operator",
+    "values",
+    "tolerations",
+    "taints",
+    "effect",
+    "selector",
+    "matchLabels",
+    "template",
+    "readinessGates",
+    "conditionType",
+    "readinessProbe",
+    "httpGet",
+    "exec",
+    "command",
+    "items",
+    "involvedObject",
+    "phase",
+    "image",
+    "enableServiceLinks",
+    "In",
+    "NotIn",
+    "Exists",
+    "DoesNotExist",
+    "Gt",
+    "True",
+    "False",
+    "Unschedulable",
+    "OOMKilled",
+    "CrashLoopBackOff",
+    "FailedCreate",
+    "Unhealthy",
+    "Nominated",
+    "Database",
+    "Pod",
+    "Deployment",
+]
+
+
+def _key(fdp):
+    return fdp.PickValueInList(VOCABULARY) if fdp.ConsumeBool() else _text(fdp, 8)
+
+
+def _json(fdp, depth=0):
+    """A JSON value of any shape: scalars, lists and objects whose keys are mostly the field names kwait reads."""
+    kind = fdp.ConsumeIntInRange(0, 8 if depth < 5 else 5)
+    if kind == 0:
         return None
+    if kind == 1:
+        return fdp.ConsumeBool()
+    if kind == 2:
+        return fdp.ConsumeIntInRange(-3, 10) if fdp.ConsumeBool() else fdp.ConsumeInt(8)
+    if kind == 3:
+        return fdp.ConsumeFloat()
+    if kind == 4:
+        return _text(fdp, 40)
+    if kind == 5:
+        return fdp.PickValueInList(VOCABULARY)
+    if kind in (6, 7):
+        return [_json(fdp, depth + 1) for _ in range(fdp.ConsumeIntInRange(0, 3))]
+    return {_key(fdp): _json(fdp, depth + 1) for _ in range(fdp.ConsumeIntInRange(0, 4))}
 
 
 def scheduler(fdp):
@@ -32,9 +126,16 @@ def scheduler(fdp):
 
 
 def selector(fdp):
-    node_selector, expressions = _json(fdp), _json(fdp)
-    if isinstance(node_selector, dict) and isinstance(expressions, list):
-        targets.check_term_selector(node_selector, expressions)
+    node_selector = {_text(fdp, 8): _json(fdp, 4) for _ in range(fdp.ConsumeIntInRange(0, 3))}
+    expressions = []
+    for _ in range(fdp.ConsumeIntInRange(0, 4)):
+        if fdp.ConsumeBool():
+            expressions.append(_json(fdp, 3))
+        else:
+            operator = fdp.PickValueInList(["In", "NotIn", "Exists", "DoesNotExist", "Gt", "Lt", ""])
+            values = [_json(fdp, 4) for _ in range(fdp.ConsumeIntInRange(0, 3))]
+            expressions.append({"key": _text(fdp, 8), "operator": operator, "values": values})
+    targets.check_term_selector(node_selector, expressions)
 
 
 def _text(fdp, limit=200):
