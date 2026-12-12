@@ -14,12 +14,17 @@ A release goes to GitHub first. Publishing outside GitHub (PyPI, a Zenodo record
 ## Steps
 
 1. Update `CHANGELOG.md`, `CITATION.cff` and `src/kwait/__init__.py`.
-2. Tag `vX.Y.Z` and create the GitHub release.
+2. Push the tag `vX.Y.Z`. The release workflow creates and publishes the GitHub release. Do not create releases by hand.
 3. After the gates: publish to PyPI with trusted publishing, then connect the Zenodo record for the DOI.
 
 ## Release workflow
-Publishing a GitHub release starts `.github/workflows/release.yml`. The workflow can also be started by hand with the tag as input, which is how artifacts are attached to a release that already exists. It checks out the tag, builds the sdist and wheel, runs `twine check --strict`, generates a CycloneDX SBOM (`kwait.cdx.json`) and a `SHA256SUMS` file, records signed build provenance for the sdist, wheel and SBOM, and uploads all of these to the release. Build, attestation and upload run as separate jobs so that only the upload job can write to the release. The workflow does not publish to PyPI. A trusted-publishing job can be added later at the marked place in the workflow.
+Pushing a tag that starts with `v` starts `.github/workflows/release.yml`. The workflow checks out the tag, builds the sdist and wheel, runs `twine check --strict`, generates a CycloneDX SBOM (`kwait.cdx.json`) and a `SHA256SUMS` file, and records signed build provenance for the sdist, wheel and SBOM. It then creates the GitHub release as a draft with the notes taken from the matching `CHANGELOG.md` section, uploads all files, and publishes the draft last. Build, attestation and release run as separate jobs so that only the last job can write to the release.
 
+Releases are immutable on this repository: once published, a release and its assets cannot change. This is why the files are attached to the draft before it is published. If a release for the tag already exists, the workflow fails with a message and does not edit it. Do not create releases by hand. A release created by hand is published without assets, and cannot receive them later. The v0.1.3 release has no assets for this reason, because it was published before this workflow existed.
+
+To test the build without a release, start the workflow by hand from the Actions tab or with `gh workflow run release.yml -f tag=vX.Y.Z -f dry_run=true`. A dry run builds and attests the files and keeps them only as the workflow artifact `release-files`. It creates and publishes no release.
+
+The workflow does not publish to PyPI. A trusted-publishing job is planned and has a marked place in the workflow, after the attestation job.
 ## Verifying a download
 Download a file from the release page and check its provenance with the GitHub CLI:
 
