@@ -81,11 +81,29 @@ def api_base(url: str) -> str:
     return url if url.endswith("/v1") else url + "/v1"
 
 
+MAX_BODY = 1024 * 1024  # bytes read from any response; the text is only parsed as JSON or clipped to 200 characters
+
+
+def _origin(url: str) -> tuple:
+    parts = urlparse(url)
+    port = parts.port or {"http": 80, "https": 443}.get(parts.scheme)
+    return (parts.scheme, (parts.hostname or "").lower(), port)
+
+
+class _SameOriginRedirects(urllib.request.HTTPRedirectHandler):
+    """Follow a redirect only within the same scheme, host and port, so the API key never leaves the endpoint."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if _origin(newurl) != _origin(req.full_url):
+            return None  # the 3xx answer is returned to the caller as an HTTPError
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def _opener(url: str):
     host = urlparse(url).hostname or ""
     if host in ("127.0.0.1", "localhost", "::1"):
-        return urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    return urllib.request.build_opener()
+        return urllib.request.build_opener(urllib.request.ProxyHandler({}), _SameOriginRedirects)
+    return urllib.request.build_opener(_SameOriginRedirects)
 
 
 def _request(method: str, url: str, key: str, body: Optional[dict], timeout: float):
@@ -102,9 +120,9 @@ def _request(method: str, url: str, key: str, body: Optional[dict], timeout: flo
     req = urllib.request.Request(url, data=data, method=method, headers=headers)
     try:
         with _opener(url).open(req, timeout=timeout) as resp:
-            return resp.status, resp.read().decode("utf-8", "replace")
+            return resp.status, resp.read(MAX_BODY).decode("utf-8", "replace")
     except urllib.error.HTTPError as exc:
-        return exc.code, exc.read().decode("utf-8", "replace")
+        return exc.code, exc.read(MAX_BODY).decode("utf-8", "replace")
 
 
 def _error_message(text: str) -> str:
