@@ -73,6 +73,31 @@ Scenarios that matched the expected result: 34 of 34 run on v1.30.13 (1 heavy sk
 | [kubectl is not on the PATH](docs/e2e/k8s-v1.34.11/kubectl-missing.txt) | 3, - | match | match | match | match | match | match | match | match |
 <!-- scenarios:end -->
 
+### Pipeline, scale and timing tests
+
+These runs use kind v1.34.11 in GitHub Actions through `.github/workflows/dynamic.yml`, kept apart from the eight-version matrix above. The expected exit code and first cause were written in `e2e/dynamic.py` and in the workflow before the run. The actual values come from the recorded run, and each scenario links to its recording. The pipeline scenarios run kwait after `kubectl apply`, `helm install` and `helm upgrade` (helm v3.18.4). The scale scenarios use a kind cluster with four worker nodes and 300 pods.
+
+<!-- dynamic:start -->
+| Scenario | Expected (exit code, first cause) | Actual | Wall seconds | kubectl calls | Peak memory |
+| --- | --- | --- | --- | --- | --- |
+| [Container serves for 40 s, then exits (default settle)](docs/e2e/dynamic-behaviour-v1.34.11/crash-after-settle.txt) | 0, - | match | 14.8 |  |  |
+| [Container serves for 40 s, then exits (--settle 60)](docs/e2e/dynamic-behaviour-v1.34.11/crash-after-settle-high.txt) | 2, crash-loop | match | 120.3 |  |  |
+| [Readiness passes for 5 s, fails for 5 s, repeatedly](docs/e2e/dynamic-behaviour-v1.34.11/flapping-readiness.txt) | 2, probe-failing | **MISMATCH** 2, - | 90.2 |  |  |
+| [kubectl apply gate, healthy deployment](docs/e2e/dynamic-pipeline-v1.34.11/kubectl-healthy.txt) | 0, - | match | 14.6 |  |  |
+| [kubectl apply gate, missing image tag](docs/e2e/dynamic-pipeline-v1.34.11/kubectl-broken.txt) | 2, image-pull | match | 90.2 |  |  |
+| [helm install gate, good image](docs/e2e/dynamic-pipeline-v1.34.11/helm-install.txt) | 0, - | match | 12.5 |  |  |
+| [helm upgrade gate, missing image tag](docs/e2e/dynamic-pipeline-v1.34.11/helm-upgrade-broken.txt) | 2, image-pull | match | 90.1 |  |  |
+| [helm upgrade gate, good image](docs/e2e/dynamic-pipeline-v1.34.11/helm-upgrade-good.txt) | 0, - | match | 10.6 |  |  |
+| [300 healthy pods](docs/e2e/dynamic-scale-v1.34.11/scale-healthy.txt) | 0, - | match | 77.9 | 41 | 79.6 MB |
+| [300 pods, those with hostname ending 0 to 4 exit 1](docs/e2e/dynamic-scale-v1.34.11/scale-crash-fraction.txt) | 2, crash-loop | match | 601.3 | 296 | 76.8 MB |
+<!-- dynamic:end -->
+
+The crash that happens after the settle period was reproduced. A container that becomes ready and crashes 40 seconds later was reported as ready after 14.8 seconds with the default `--settle`, so the late crash was not caught. With `--settle 60` kwait exited with code 2 and the cause crash-loop after 120.3 seconds, with the evidence "restarts 1".
+
+The flapping readiness scenario did not match. A probe that passes for 5 seconds and fails for 5 seconds never stayed ready for the 10 second stability check, so kwait did not report ready and exited with code 2 at the timeout, which is the correct exit code. The first cause was expected to be probe-failing, but kwait reported no cause, because the Deployment was available at the moment of the timeout. The recording shows the deployment becoming available ten times in 90 seconds, each time followed by not ready. This is a documented limitation: kwait diagnoses the state at the timeout and keeps no history of earlier flaps.
+
+At 300 healthy pods kwait reported ready after 77.7 seconds with 41 kubectl calls and a peak memory of 79.6 MB. With a fraction of the 300 pods crashing it reached the 600 second timeout with 296 kubectl calls and 76.8 MB, and the first cause was crash-loop, as expected.
+
 **What the runs found.** The first run of 23 scenarios matched 22 on two versions and 23 on the third. The mismatch was a race in the test harness: a ValidatingAdmissionPolicy had not taken effect when the Deployment was created. Reading the recorded output also showed a defect that the expected values did not catch. The Pod Security case listed the same cause eleven times, once for every pod name. Both are fixed, and a unit test covers the repeated listing. After five scenarios were added (rollout to a bad image, failing init container, two faults in one pod, two limited-permission identities) and the matrix grew to six versions, one scenario failed on Kubernetes 1.33: the out-of-memory case was reported as a plain crash, because the pod's last state said "Error" with exit code 137 instead of "OOMKilled". The tool now reports exit code 137 with a memory limit as a likely out-of-memory kill. The final run of the 28 scenarios matched on all six versions. The first run of 0.1.2 also found a defect in the test harness: each repeat of a scenario reused the namespace while the previous one was still being deleted, so runs 2 and 3 lost their Deployment and ended with exit code 3. Each repeat now gets its own namespace, and the next run matched every scenario, every repeat, on all eight versions. The LLM scenarios were added in a later run. For the real Ollama scenario, the first expectation was a gap of at least 5 seconds between Pod Ready and the first completion. The run showed 1.8 seconds, so that expectation was wrong and was changed to "completes", and the rerun matched. Each version has one run, not repeated runs, so timing and rare races are not measured.
 
 **Runs on a managed cluster and newer kind versions.** These runs were made outside GitHub Actions, on an existing non-production EKS Auto Mode cluster with two nodes (Kubernetes v1.36.5, kubectl client v1.34.1) and on kind v1.37.0, and later on a second EKS Auto Mode cluster for 0.1.2. The taint scenario was not run on EKS, because it taints every node. The custom resource scenario was skipped on EKS, because those clusters have no cert-manager and the runner skips a scenario whose CRD is missing. The real Ollama scenario was not run on EKS. The recorded output of the earlier EKS and kind runs is not in the repository. The 0.1.2 EKS runs are linked in the table.
