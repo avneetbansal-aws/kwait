@@ -40,7 +40,11 @@ class FakeLlm:
 
             def _send(self, status, body):
                 if outer.echo_request and status >= 400:
-                    body = {"error": {"message": f"{body['error']['message']} request headers: {dict(self.headers)}"}}
+                    body = {
+                        "error": {
+                            "message": f"Authorization: {self.headers.get('Authorization')} | {body['error']['message']}"
+                        }
+                    }
                 raw = json.dumps(body).encode()
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")

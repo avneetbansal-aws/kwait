@@ -3,7 +3,7 @@
 import json
 
 import pytest
-from builders import NS, Cluster, deployment, event, pod, replicaset, waiting_pod
+from builders import NS, Cluster, custom_resource, deployment, event, pod, replicaset, waiting_pod
 
 from kwait import cli
 
@@ -75,7 +75,13 @@ def test_json_result_has_no_control_characters(capsys, make):
     assert "\\u001b" not in out and "\\u0007" not in out
 
 
-def test_condition_message_in_summary_is_cleaned(capsys):
-    cond = [{"type": "Progressing", "status": "False", "reason": "ProgressDeadlineExceeded", "message": NASTY}]
-    code, out, err = run_cli(capsys, Cluster(deployment(available=1, conditions=cond)), ["--json"])
-    assert_no_controls(out + err)
+def test_condition_message_on_a_custom_resource_is_cleaned(capsys):
+    cr = custom_resource("False", "StorageProvisioning", f"waiting for volume {NASTY}")
+    code = cli.main(
+        ["database/db", "-n", NS, "--settle", "0", "--timeout", "1", "--interval", "0.1", "--fail-fast", "--json"],
+        kube=Cluster(cr).kube(),
+    )
+    out = capsys.readouterr()
+    data = json.loads(out.out)
+    assert "RED text end" in data["causes"][0]["evidence"]
+    assert_no_controls(out.out + out.err)
