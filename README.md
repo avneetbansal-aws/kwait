@@ -207,9 +207,25 @@ pytest
 
 `docs/examples-fixtures.txt` shows the program output for three of those fixtures.
 
-## Related tools
+## Compared with other tools
 
-`kubectl wait` and `kubectl rollout status` block until a condition is met but do not explain a stall. [kube-health](https://github.com/iNecas/kube-health) reports the health of a resource and its sub-resources and can wait for reconciliation. The krew plugins `why-pending` and `why-fail` explain one Pod. `kwait` combines a wait with a ranked explanation, adds quota, webhook, readiness gate and Service endpoint checks, and installs with pip.
+kwait answers one question for one resource: is it ready yet, and if not, what is the most likely reason. Other tools answer neighbouring questions. The table is based on each project's own documentation as of December 2026. None of these tools were benchmarked against kwait.
+
+| Tool | What it is for | Waits until ready | Explains a stall | Needs an LLM | Scope |
+| --- | --- | --- | --- | --- | --- |
+| `kubectl describe` | Show one object with its conditions and recent events | No | You read the events yourself | No | One object |
+| `kubectl wait`, `kubectl rollout status` | Block a script until a condition or a rollout finishes | Yes | No | No | One resource |
+| [kube-health](https://github.com/iNecas/kube-health) (krew `health`) | Health of a resource and its sub-resources, progressing or stalled | Yes | Shows the unhealthy parts of the tree | No | One resource and what it owns |
+| [kubectl-why-pending](https://github.com/SaiRohithGuntupally/kubectl-why-pending) (krew `why-pending`) | Re-run the scheduler's filters for a Pending pod | No | Scheduling only | No | One pod |
+| [kubectl-why-fail](https://github.com/iyedM/kubectl-why-fail) (krew `why-fail`) | Plain-language cause for a failing pod, about ten common failure modes | No | Yes | No | One pod |
+| [k8sgpt](https://github.com/k8sgpt-ai/k8sgpt) | Scan a cluster with rule-based analyzers, optionally explain the findings with an LLM (`--explain`), also as an operator and an MCP server | No | Yes, per analyzer | Only for `--explain` | Whole cluster or filtered kinds |
+| [HolmesGPT](https://github.com/HolmesGPT/holmesgpt) | AI agent that investigates incidents across Kubernetes, logs, metrics and other sources | No | Yes, through an LLM | Yes | Incident across many systems |
+| [Popeye](https://github.com/derailed/popeye) | Lint live resources for misconfiguration | No | Reports problems, not one rollout | No | Whole cluster |
+| kwait | Wait for one resource, and explain once with a ranked cause when it stalls or times out | Yes | Yes, ranked, with evidence | No | One resource, its pods, and optionally its Services and an LLM endpoint |
+
+The closest tools are kube-health, which also waits and reports a tree of health, and k8sgpt, whose analyzers cover many more kinds than kwait. kwait differs in three ways. It is built to gate a pipeline step: one call, a timeout, exit codes 0 to 3 and one JSON result. It ranks several possible causes into one most likely cause with the evidence that supports it, for example a ResourceQuota above an image pull, or a node selector that no node or Karpenter NodePool can satisfy above the taints in the scheduler message. And it can wait past Pod Ready until an OpenAI-compatible server returns a real completion, which none of the tools above do. It gives the same answer for the same cluster state because it uses no model.
+
+kwait does less in other places. It does not read container logs, which why-fail and HolmesGPT use. It covers fewer kinds of problem than the k8sgpt analyzers, and it explains one resource at a time, not the whole cluster. why-pending models the scheduler's filters in more depth than kwait's reading of the scheduler message. It needs Python, while kube-health, why-pending, why-fail, k8sgpt and Popeye ship as single binaries.
 
 ## Licence
 
