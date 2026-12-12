@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess  # nosec B404 # developer harness that drives kubectl
 import sys
 import tempfile
@@ -16,7 +17,18 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from scenarios import SCENARIOS  # noqa: E402
+from scenarios import SCENARIOS as DEFAULT_SCENARIOS  # noqa: E402
+
+SHIM = """#!/bin/sh
+echo "$@" >> "$KW_SHIM_LOG"
+exec "$KW_REAL_KUBECTL" "$@"
+"""
+RSS_WRAPPER = (
+    "import resource, subprocess, sys\n"
+    "p = subprocess.run(sys.argv[1:])\n"
+    "sys.stderr.write('KWAIT_MAXRSS_KB=%d\\n' % resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)\n"
+    "sys.exit(p.returncode)\n"
+)
 
 
 def sh(cmd, input_text=None, env=None):
@@ -114,9 +126,40 @@ def run_scenario(sc, out_dir, attempt=1):
             "10",
             *sc.get("args", []),
         ]
+        shim_dir = shim_log = None
+        if sc.get("metrics"):
+            shim_dir = Path(tempfile.mkdtemp(prefix="kwait-shim-"))
+            shim_log = shim_dir / "calls.log"
+            shim_log.touch()
+            shim = shim_dir / "kubectl"
+            shim.write_text(SHIM, encoding="utf-8")
+            shim.chmod(0o755)
+            env["KW_SHIM_LOG"] = str(shim_log)
+            env["KW_REAL_KUBECTL"] = shutil.which("kubectl") or "kubectl"
+            env["PATH"] = str(shim_dir) + os.pathsep + env.get("PATH", "")
+            cmd = [sys.executable, "-c", RSS_WRAPPER, *cmd]
         started = time.time()
         proc = subprocess.run(cmd, capture_output=True, text=True, env=env)  # nosec B603 # argument list, no shell
         wall = time.time() - started
+        stderr = proc.stderr
+        metrics = None
+        if shim_log is not None:
+            lines = [line for line in stderr.splitlines(keepends=True) if line.startswith("KWAIT_MAXRSS_KB=")]
+            rss_kb = int(lines[-1].split("=", 1)[1]) if lines else 0
+            stderr = "".join(
+                line for line in stderr.splitlines(keepends=True) if not line.startswith("KWAIT_MAXRSS_KB=")
+            )
+            calls = [line.split() for line in shim_log.read_text(encoding="utf-8").splitlines() if line.strip()]
+            gets = [c for c in calls if "get" in c]
+            not_running = sh(f"kubectl -n {ns} get pods --field-selector=status.phase!=Running -o name").stdout
+            metrics = {
+                "wall_seconds": round(wall, 1),
+                "kubectl_calls": len(calls),
+                "kubectl_get_calls": len(gets),
+                "peak_rss_mb": round(rss_kb / 1024, 1),
+                "pods_not_running": len([x for x in not_running.splitlines() if x.strip()]),
+            }
+            shutil.rmtree(shim_dir, ignore_errors=True)
         try:
             data = json.loads(proc.stdout)
         except ValueError:
@@ -125,8 +168,9 @@ def run_scenario(sc, out_dir, attempt=1):
             "exit": proc.returncode,
             "wall_seconds": round(wall, 1),
             "stdout": proc.stdout,
-            "stderr": proc.stderr,
+            "stderr": stderr,
             "data": data,
+            "metrics": metrics,
         }
     finally:
         for cmd in sc.get("post", []):
@@ -158,6 +202,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--only", default="")
+    ap.add_argument("--set", choices=["default", "dynamic"], default="default", help="scenario set to run")
+    ap.add_argument("--group", default="", help="run only scenarios whose group field matches")
     ap.add_argument("--heavy", action="store_true", help="also run scenarios that download large images or models")
     ap.add_argument(
         "--allow-disruptive",
@@ -168,10 +214,18 @@ def main():
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     only = set(filter(None, args.only.split(",")))
+    if args.set == "dynamic":
+        from dynamic import DYNAMIC  # noqa: E402
+
+        scenarios = DYNAMIC
+    else:
+        scenarios = DEFAULT_SCENARIOS
+    if args.group:
+        scenarios = [sc for sc in scenarios if sc.get("group") == args.group]
     versions = kubectl_versions()
     print(f"kubectl {versions['client']}, cluster {versions['server']}", flush=True)
     rows = []
-    for sc in SCENARIOS:
+    for sc in scenarios:
         if only and sc["id"] not in only:
             continue
         if sc.get("disruptive") and not args.allow_disruptive:
@@ -224,7 +278,10 @@ def main():
             (out / f"{sc['id']}{suffix}.txt").write_text(
                 f"# {sc['title']}" + (f" (run {attempt} of {repeat})" if repeat > 1 else "") + "\n"
                 f"# expected: exit {sc['expect_exit']}, first cause {sc['expect_cause']}\n"
-                f"# actual:   exit {res.get('exit')}, first cause {causes[0]['code'] if causes else None}\n\n"
+                f"# actual:   exit {res.get('exit')}, first cause {causes[0]['code'] if causes else None}\n"
+                + (f"# metrics:  {json.dumps(res['metrics'])}\n" if res.get("metrics") else "")
+                + (f"# cluster:  {sc['cluster_note']}\n" if sc.get("cluster_note") else "")
+                + "\n"
                 f"## progress and explanations (stderr)\n{res.get('stderr', '')}\n## result (stdout)\n{res.get('stdout', '')}\n{err}\n",
                 encoding="utf-8",
             )
@@ -247,6 +304,8 @@ def main():
                 "all_causes": [c["code"] for c in causes],
                 "llm": (res.get("data") or {}).get("llm"),
             },
+            "metrics": res.get("metrics"),
+            "cluster_note": sc.get("cluster_note"),
             "runs": repeat,
             "runs_matched": repeat - len(failed),
             "status": "match" if not failed else "mismatch",
