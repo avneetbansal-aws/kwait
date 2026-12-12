@@ -1,0 +1,22 @@
+# Healthy Deployment behind a Service, with --endpoints
+# expected: exit 0, first cause None
+# actual:   exit 0, first cause None
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/2 available, 2 updated
+[3s] deployment/web: 2/2 available, 2 updated, checking that it stays ready for 10s
+[19s] deployment/web: 2/2 available, 2 updated
+
+## result (stdout)
+{
+  "outcome": "ready",
+  "exit_code": 0,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-endpoints-present",
+  "summary": "2/2 available, 2 updated",
+  "elapsed_seconds": 25.8,
+  "causes": []
+}
+
+

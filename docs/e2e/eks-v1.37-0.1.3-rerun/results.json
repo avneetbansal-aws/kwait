@@ -1,0 +1,62 @@
+{
+  "versions": {
+    "client": "v1.37.3",
+    "server": "v1.37.1-eks-91f89a9"
+  },
+  "scenarios": [
+    {
+      "id": "node-selector",
+      "title": "Node selector matches no node",
+      "kind": "scheduling",
+      "expected": {
+        "exit": 2,
+        "cause": "affinity"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "affinity",
+        "cause_title": "The node selector or affinity matches no node, and no NodePool can create one",
+        "evidence": "The cluster has no nodes, and no Karpenter NodePool (general-purpose, system) creates nodes the pod fits: it requires disktype=ssd. Scheduler: no nodes available to schedule pods",
+        "summary": "0/1 available, 1 updated",
+        "elapsed_seconds": 49.5,
+        "all_causes": [
+          "affinity",
+          "unschedulable"
+        ],
+        "llm": null
+      },
+      "runs": 1,
+      "runs_matched": 1,
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "unbound-pvc",
+      "title": "PersistentVolumeClaim names a storage class that does not exist",
+      "kind": "scheduling",
+      "expected": {
+        "exit": 2,
+        "cause": "pvc-unbound"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "pvc-unbound",
+        "cause_title": "A PersistentVolumeClaim is not bound",
+        "evidence": "PersistentVolumeClaim data is Pending (storage class: does-not-exist). PersistentVolumeClaim data is Pending and its storage class does-not-exist does not exist",
+        "summary": "0/1 available, 1 updated",
+        "elapsed_seconds": 49.5,
+        "all_causes": [
+          "pvc-unbound",
+          "unschedulable"
+        ],
+        "llm": null
+      },
+      "runs": 1,
+      "runs_matched": 1,
+      "status": "match",
+      "note": ""
+    }
+  ]
+}

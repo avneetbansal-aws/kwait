@@ -252,7 +252,10 @@ def _wait(kube, resource, namespace, timeout, interval, stall, endpoints, fail_f
             result.outcome, result.exit_code = "timeout", EXIT_TIMEOUT
             # Between restarts a pod can be in a state where no rule matches, or the deadline can cut the last
             # look short. A cause printed during the wait is then still the best explanation.
-            result.causes = causes_now() or last_causes
+            hits = getattr(kube, "deadline_hits", 0)
+            final = causes_now()
+            cut_short = getattr(kube, "deadline_hits", 0) > hits
+            result.causes = last_causes if last_causes and (cut_short or not final) else final
             result.elapsed = clock() - start
             return result
 

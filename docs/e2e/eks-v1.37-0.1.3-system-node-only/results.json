@@ -1,0 +1,34 @@
+{
+  "versions": {
+    "client": "v1.37.3",
+    "server": "v1.37.1-eks-91f89a9"
+  },
+  "scenarios": [
+    {
+      "id": "node-selector",
+      "title": "Node selector matches no node",
+      "kind": "scheduling",
+      "expected": {
+        "exit": 2,
+        "cause": "affinity"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "unschedulable",
+        "cause_title": "The scheduler cannot place the pod",
+        "evidence": "no nodes available to schedule pods",
+        "summary": "0/1 available, 1 updated",
+        "elapsed_seconds": 49.5,
+        "all_causes": [
+          "unschedulable"
+        ],
+        "llm": null
+      },
+      "runs": 1,
+      "runs_matched": 0,
+      "status": "mismatch",
+      "note": ""
+    }
+  ]
+}

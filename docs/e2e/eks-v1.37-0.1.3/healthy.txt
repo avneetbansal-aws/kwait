@@ -1,0 +1,24 @@
+# Healthy Deployment, 2 replicas
+# expected: exit 0, first cause None
+# actual:   exit 0, first cause None
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/2 available, 2 updated
+No change for 10s. Most likely cause: The scheduler cannot place the pod [2 pods]
+  Evidence: no nodes available to schedule pods
+[23s] deployment/web: 2/2 available, 2 updated, checking that it stays ready for 10s
+[33s] deployment/web: 2/2 available, 2 updated
+
+## result (stdout)
+{
+  "outcome": "ready",
+  "exit_code": 0,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-healthy",
+  "summary": "2/2 available, 2 updated",
+  "elapsed_seconds": 37.0,
+  "causes": []
+}
+
+

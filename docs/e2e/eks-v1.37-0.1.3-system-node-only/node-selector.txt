@@ -1,0 +1,31 @@
+# Node selector matches no node
+# expected: exit 2, first cause affinity
+# actual:   exit 2, first cause unschedulable
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/1 available, 1 updated
+No change for 10s. Most likely cause: The scheduler cannot place the pod [1 pod]
+  Evidence: no nodes available to schedule pods
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-node-selector",
+  "summary": "0/1 available, 1 updated",
+  "elapsed_seconds": 49.5,
+  "causes": [
+    {
+      "code": "unschedulable",
+      "title": "The scheduler cannot place the pod",
+      "evidence": "no nodes available to schedule pods",
+      "pods": [
+        "web-6db8f4b76f-wf6hv"
+      ]
+    }
+  ]
+}
+
+

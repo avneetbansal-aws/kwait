@@ -1,0 +1,32 @@
+# Simulated LLM server that completes at once
+# expected: exit 0, first cause None
+# actual:   exit 0, first cause None
+
+## progress and explanations (stderr)
+[0s] deployment/llm: 0/1 available, 1 updated
+[3s] deployment/llm: 1/1 available, 1 updated, LLM completion ok (sim-model), checking that it stays ready for 10s
+[16s] deployment/llm: 1/1 available, 1 updated, LLM completion ok (sim-model)
+
+## result (stdout)
+{
+  "outcome": "ready",
+  "exit_code": 0,
+  "kind": "Deployment",
+  "name": "llm",
+  "namespace": "kw-llm-sim-healthy",
+  "summary": "1/1 available, 1 updated, LLM completion ok (sim-model)",
+  "elapsed_seconds": 20.3,
+  "causes": [],
+  "llm": {
+    "base_url": "http://127.0.0.1:60893/v1",
+    "model": "sim-model",
+    "highest_rung_passed": "completion",
+    "kubernetes_ready_at_seconds": 3.5,
+    "first_completion_at_seconds": 9.2,
+    "gap_seconds": 5.7,
+    "attempts": 3,
+    "completion_sample": "ready"
+  }
+}
+
+

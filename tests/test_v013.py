@@ -73,6 +73,82 @@ def test_affinity_that_has_no_label_selector_form_is_left_to_the_scheduler():
     assert [c.code for c in causes] == ["taints"]
 
 
+# ---- #1, second form: the cluster has no nodes, and no Karpenter NodePool can create one with the label
+
+NO_NODES = "no nodes available to schedule pods"
+
+
+def nodepool(name, labels=None, requirements=None, taints=None):
+    return {"kind": "NodePool", "metadata": {"name": name},
+            "spec": {"template": {"metadata": {"labels": labels or {}},
+                                  "spec": {"requirements": requirements or [], "taints": taints or []}}}}
+
+
+AUTO_MODE_POOLS = [
+    nodepool("general-purpose", requirements=[
+        {"key": "karpenter.sh/capacity-type", "operator": "In", "values": ["on-demand"]},
+        {"key": "eks.amazonaws.com/instance-category", "operator": "In", "values": ["c", "m", "r"]}]),
+    nodepool("system", requirements=[{"key": "karpenter.sh/capacity-type", "operator": "In", "values": ["on-demand"]}],
+             taints=[{"key": "CriticalAddonsOnly", "effect": "NoSchedule"}]),
+]
+
+
+def zero_node_causes(spec_extra, pools):
+    p = pending_unschedulable("web-1", NO_NODES)
+    p["spec"].update(spec_extra)
+    cluster = Cluster(deployment(), pods=[p], nodes=[], nodepools=pools)
+    return diagnose(cluster.kube(), deployment(available=0), NS)
+
+
+def test_no_nodes_and_no_nodepool_offers_the_label_reports_affinity():
+    causes = zero_node_causes({"nodeSelector": {"disktype": "ssd"}}, AUTO_MODE_POOLS)
+    assert causes[0].code == "affinity"
+    assert "disktype=ssd" in causes[0].evidence and "NodePool" in causes[0].evidence
+
+
+def test_no_nodes_but_a_nodepool_offers_the_label_stays_unschedulable():
+    pools = AUTO_MODE_POOLS + [nodepool("fast", labels={"disktype": "ssd"})]
+    causes = zero_node_causes({"nodeSelector": {"disktype": "ssd"}}, pools)
+    assert [c.code for c in causes] == ["unschedulable"]
+
+
+def test_no_nodes_and_a_requirement_offers_the_value():
+    pools = [nodepool("fast", requirements=[{"key": "disktype", "operator": "In", "values": ["ssd", "nvme"]}])]
+    assert [c.code for c in zero_node_causes({"nodeSelector": {"disktype": "ssd"}}, pools)] == ["unschedulable"]
+
+
+def test_well_known_labels_are_left_to_the_scheduler():
+    causes = zero_node_causes({"nodeSelector": {"topology.kubernetes.io/zone": "us-east-2a"}}, AUTO_MODE_POOLS)
+    assert [c.code for c in causes] == ["unschedulable"]
+
+
+def test_no_nodes_without_karpenter_stays_unschedulable():
+    assert [c.code for c in zero_node_causes({"nodeSelector": {"disktype": "ssd"}}, None)] == ["unschedulable"]
+
+
+def pvc_pod(message):
+    p = pending_unschedulable("web-1", message)
+    p["spec"]["volumes"] = [{"name": "data", "persistentVolumeClaim": {"claimName": "data"}}]
+    return p
+
+
+PENDING_PVC = {"data": {"kind": "PersistentVolumeClaim", "metadata": {"name": "data"},
+                        "spec": {"storageClassName": "does-not-exist"}, "status": {"phase": "Pending"}}}
+
+
+def test_missing_storage_class_is_reported_when_there_are_no_nodes():
+    cluster = Cluster(deployment(), pods=[pvc_pod(NO_NODES)], pvcs=PENDING_PVC, storageclasses=["gp2"])
+    causes = diagnose(cluster.kube(), deployment(available=0), NS)
+    assert causes[0].code == "pvc-unbound" and "does-not-exist does not exist" in causes[0].evidence
+    assert causes[0].evidence.count("PersistentVolumeClaim data") == 1
+
+
+def test_pending_claim_with_an_existing_storage_class_is_not_a_cause():
+    pvcs = {"data": dict(PENDING_PVC["data"], spec={"storageClassName": "gp2"})}
+    cluster = Cluster(deployment(), pods=[pvc_pod(NO_NODES)], pvcs=pvcs, storageclasses=["gp2"])
+    assert [c.code for c in diagnose(cluster.kube(), deployment(available=0), NS)] == ["unschedulable"]
+
+
 # ---- #2: a cause printed during the wait must not be lost from the final result
 
 def test_final_result_keeps_the_last_printed_cause():
@@ -157,6 +233,26 @@ def test_timeout_holds_when_every_kubectl_call_is_slow():
     assert result.exit_code == EXIT_TIMEOUT
     assert result.elapsed <= 90 + 9 + 5  # timeout, grace (10% of 90), one call in flight
     assert result.causes and result.causes[0].code == "image-pull"
+
+
+def test_final_result_keeps_the_printed_cause_when_the_deadline_cuts_the_last_look():
+    # During the wait the node query runs and affinity ranks first. At the timeout the deadline stops the node
+    # query, so a fresh look would only see the taints from the scheduler message.
+    p = selector_pod({"nodeSelector": {"disktype": "ssd"}})
+
+    class CutAtTimeout(Slow):
+        def runner(self, argv):
+            if "nodes" in argv and self.clock.now >= 45:
+                from kwait.kube import KubectlError as E
+                raise E("kubectl did not answer", deadline=True)
+            return super().runner(argv)
+
+    cluster = CutAtTimeout(deployment(available=0), pods=[p], nodes=[SYSTEM], delay=1)
+    printed = []
+    result = wait(cluster.kube(), "deployment/web", NS, timeout=45, interval=2, stall=10,
+                  clock=cluster.clock, sleep=cluster.clock.sleep, report=printed.append)
+    assert "matches no node" in printed[0]
+    assert [c.code for c in result.causes][:2] == ["affinity", "taints"]
 
 
 def test_stall_message_reports_the_time_without_change():

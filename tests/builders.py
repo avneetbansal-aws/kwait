@@ -110,8 +110,10 @@ def label_match(obj, selector):
 class Cluster:
     """Fake kubectl. `target` may be a list of objects, one per call, to simulate change over time."""
 
-    def __init__(self, target, pods=(), rs=(), events=(), services=(), slices=None, pvcs=None, nodes=None):
+    def __init__(self, target, pods=(), rs=(), events=(), services=(), slices=None, pvcs=None, nodes=None, nodepools=None, storageclasses=None):
         self.target = target
+        self.nodepools = nodepools  # None means Karpenter is not installed
+        self.storageclasses = storageclasses  # None means every storage class exists
         self.calls = 0
         self.data = {"pods": list(pods), "rs": list(rs), "events": list(events), "svc": list(services)}
         self.slices = slices or {}
@@ -127,6 +129,14 @@ class Cluster:
         args = argv[argv.index("get") + 1: argv.index("-o")]
         first = args[0]
         import json
+        if first == "storageclass":
+            if self.storageclasses is None or args[1] in self.storageclasses:
+                return 0, json.dumps({"kind": "StorageClass", "metadata": {"name": args[1]}}), ""
+            return 1, "", f'Error from server (NotFound): storageclasses.storage.k8s.io "{args[1]}" not found'
+        if first == "nodepools.karpenter.sh":
+            if self.nodepools is None:
+                return 1, "", 'error: the server doesn\'t have a resource type "nodepools"'
+            return 0, json.dumps({"items": self.nodepools}), ""
         if first == "nodes":
             if self.nodes is None:
                 return 1, "", 'Error from server (Forbidden): nodes is forbidden'

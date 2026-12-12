@@ -1,0 +1,41 @@
+# Node selector matches no node
+# expected: exit 2, first cause affinity
+# actual:   exit 2, first cause affinity
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/1 available, 1 updated
+No change for 11s. Most likely cause: The node selector or affinity matches no node, and no NodePool can create one [1 pod]
+  Evidence: The cluster has no nodes, and no Karpenter NodePool (general-purpose, system) creates nodes the pod fits: it requires disktype=ssd. Scheduler: no nodes available to schedule pods
+Also possible (2): The scheduler cannot place the pod [1 pod]
+  Evidence: no nodes available to schedule pods
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-node-selector",
+  "summary": "0/1 available, 1 updated",
+  "elapsed_seconds": 49.5,
+  "causes": [
+    {
+      "code": "affinity",
+      "title": "The node selector or affinity matches no node, and no NodePool can create one",
+      "evidence": "The cluster has no nodes, and no Karpenter NodePool (general-purpose, system) creates nodes the pod fits: it requires disktype=ssd. Scheduler: no nodes available to schedule pods",
+      "pods": [
+        "web-6db8f4b76f-qltzd"
+      ]
+    },
+    {
+      "code": "unschedulable",
+      "title": "The scheduler cannot place the pod",
+      "evidence": "no nodes available to schedule pods",
+      "pods": [
+        "web-6db8f4b76f-qltzd"
+      ]
+    }
+  ]
+}
+
+

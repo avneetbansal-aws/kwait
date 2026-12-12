@@ -107,6 +107,17 @@ def _scheduling_causes(pod: dict, kube: Kube, ns: str) -> list:
     if not causes:
         causes.append(Cause("unschedulable", "The scheduler cannot place the pod", _clip(message), [name]))
     taints = [c for c in causes if c.code == "taints"]
+    no_nodes = "no nodes available" in message.lower() or bool(re.match(r"\s*0/0 nodes", message))
+    # With no nodes at all (node pools scaled to zero), the pod waits for Karpenter to create a node. When no
+    # NodePool can create one with the labels the pod requires, it waits forever.
+    if no_nodes and not any(c.code == "affinity" for c in causes):
+        pools = _nodepools_that_fit(kube, pod)
+        if pools is not None and not pools[1]:
+            causes.append(Cause("affinity", "The node selector or affinity matches no node, and no NodePool can create one",
+                                _clip(f"The cluster has no nodes, and no Karpenter NodePool ({', '.join(pools[0]) or 'none'}) "
+                                      f"creates nodes the pod fits: it requires {_constraint_text(pod)}. Scheduler: {message}"), [name]))
+    if not any(c.code == "pvc-unbound" for c in causes):
+        causes += _missing_storage_class(kube, pod, ns)
     # The scheduler stops at the first filter that rejects a node, so when every node is tainted the message never
     # mentions the pod's own node selector. Check the selector against the node labels directly.
     if taints and not any(c.code == "affinity" for c in causes):
@@ -124,7 +135,7 @@ def _scheduling_causes(pod: dict, kube: Kube, ns: str) -> list:
             c.title = "Some nodes are tainted and the pod does not tolerate the taint"
             c.rank_override = RANK["affinity"] + 1
     for cause in causes:
-        if cause.code == "pvc-unbound":
+        if cause.code == "pvc-unbound" and not cause.evidence.startswith("PersistentVolumeClaim"):
             for vol in (pod.get("spec") or {}).get("volumes") or []:
                 claim = (vol.get("persistentVolumeClaim") or {}).get("claimName")
                 if not claim:
@@ -181,6 +192,133 @@ def _unmatched_node_constraint(kube: Kube, pod: dict) -> str:
         except KubectlError:  # cannot read nodes, so there is nothing to add to the scheduler message
             return ""
     return " or ".join(selectors)
+
+
+WELL_KNOWN_LABEL_PREFIXES = ("kubernetes.io/", "beta.kubernetes.io/", "topology.kubernetes.io/", "node.kubernetes.io/",
+                             "failure-domain.beta.kubernetes.io/", "karpenter.sh/", "karpenter.k8s.aws/",
+                             "eks.amazonaws.com/", "topology.k8s.aws/")
+
+
+def _required(pod: dict) -> "tuple[dict, list]":
+    spec = pod.get("spec") or {}
+    required = (((spec.get("affinity") or {}).get("nodeAffinity") or {})
+                .get("requiredDuringSchedulingIgnoredDuringExecution") or {})
+    return spec.get("nodeSelector") or {}, required.get("nodeSelectorTerms") or []
+
+
+def _constraint_text(pod: dict) -> str:
+    node_selector, terms = _required(pod)
+    parts = [f"{k}={v}" for k, v in sorted(node_selector.items())]
+    for t in terms:
+        sel = _term_selector({}, t.get("matchExpressions") or [])
+        if sel:
+            parts.append(sel)
+    return " and ".join(parts) or "no labels"
+
+
+def _offers(pool_labels: dict, reqs: dict, key: str, values: Optional[list]) -> Optional[bool]:
+    """Can nodes of this pool carry `key` with one of `values` (None means any value)? None when unknown."""
+    if key.startswith(WELL_KNOWN_LABEL_PREFIXES):
+        return None
+    if key in pool_labels:
+        return values is None or pool_labels[key] in values
+    req = reqs.get(key)
+    if not req:
+        return False
+    op, have = req.get("operator"), req.get("values") or []
+    if op == "In":
+        return values is None or any(v in have for v in values)
+    if op == "Exists":
+        return True
+    if op == "DoesNotExist":
+        return False
+    return None  # NotIn, Gt, Lt: leave it to the scheduler
+
+
+def _tolerates(pod: dict, taints: list) -> bool:
+    tolerations = (pod.get("spec") or {}).get("tolerations") or []
+    for taint in taints:
+        if taint.get("effect") == "PreferNoSchedule":
+            continue
+        if not any((t.get("operator") == "Exists" and not t.get("key")) or t.get("key") == taint.get("key")
+                   for t in tolerations):
+            return False
+    return True
+
+
+def _pool_fits(pool: dict, pod: dict) -> Optional[bool]:
+    template = (pool.get("spec") or {}).get("template") or {}
+    labels = (template.get("metadata") or {}).get("labels") or {}
+    tspec = template.get("spec") or {}
+    if not _tolerates(pod, tspec.get("taints") or []):
+        return False
+    reqs = {r.get("key"): r for r in tspec.get("requirements") or []}
+    node_selector, terms = _required(pod)
+    checks = [_offers(labels, reqs, k, [v]) for k, v in node_selector.items()]
+    if terms:
+        term_results = []
+        for t in terms:
+            if t.get("matchFields"):
+                return None
+            res = []
+            for e in t.get("matchExpressions") or []:
+                op = e.get("operator")
+                if op == "In":
+                    res.append(_offers(labels, reqs, e.get("key", ""), e.get("values") or []))
+                elif op == "Exists":
+                    res.append(_offers(labels, reqs, e.get("key", ""), None))
+                else:
+                    res.append(None)
+            term_results.append(False if False in res else (None if None in res else True))
+        checks.append(True if True in term_results else (None if None in term_results else False))
+    if False in checks:
+        return False
+    return None if None in checks else True
+
+
+def _nodepools_that_fit(kube: Kube, pod: dict) -> Optional[tuple]:
+    """(pool names, pools that may fit the pod) from Karpenter NodePools, or None when that cannot be decided."""
+    node_selector, terms = _required(pod)
+    if not node_selector and not terms:
+        return None
+    try:
+        pools = kube.get("nodepools.karpenter.sh").get("items") or []
+    except KubectlError:
+        return None
+    if not pools:
+        return None
+    names = [p["metadata"]["name"] for p in pools]
+    fits = []
+    for p in pools:
+        result = _pool_fits(p, pod)
+        if result is None:
+            return None
+        if result:
+            fits.append(p["metadata"]["name"])
+    return names, fits
+
+
+def _missing_storage_class(kube: Kube, pod: dict, ns: str) -> list:
+    """A Pending claim whose storage class does not exist never binds, whatever the scheduler says first."""
+    out = []
+    for vol in (pod.get("spec") or {}).get("volumes") or []:
+        claim = (vol.get("persistentVolumeClaim") or {}).get("claimName")
+        if not claim:
+            continue
+        try:
+            pvc = kube.get("pvc", claim, namespace=ns)
+        except KubectlError:
+            continue
+        sc = (pvc.get("spec") or {}).get("storageClassName")
+        if (pvc.get("status") or {}).get("phase") != "Pending" or not sc:
+            continue
+        try:
+            kube.get("storageclass", sc)
+        except KubectlError as exc:
+            if exc.not_found:
+                out.append(Cause("pvc-unbound", "A PersistentVolumeClaim is not bound",
+                                 f"PersistentVolumeClaim {claim} is Pending and its storage class {sc} does not exist", [pod["metadata"]["name"]]))
+    return out
 
 
 CAPACITY_WORDS = re.compile(r"insufficient\s*(instance\s*)?capacity", re.I)

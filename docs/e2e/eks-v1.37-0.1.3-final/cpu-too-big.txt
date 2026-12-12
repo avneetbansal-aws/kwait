@@ -1,0 +1,31 @@
+# Pod requests 1000 CPUs
+# expected: exit 2, first cause insufficient-resources
+# actual:   exit 2, first cause insufficient-resources
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/1 available, 1 updated
+No change for 11s. Most likely cause: No node has enough cpu for this pod [1 pod]
+  Evidence: 0/1 nodes are available: 1 Insufficient cpu
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-cpu-too-big",
+  "summary": "0/1 available, 1 updated",
+  "elapsed_seconds": 49.5,
+  "causes": [
+    {
+      "code": "insufficient-resources",
+      "title": "No node has enough cpu for this pod",
+      "evidence": "0/1 nodes are available: 1 Insufficient cpu",
+      "pods": [
+        "web-995f7bdbf-7rm9n"
+      ]
+    }
+  ]
+}
+
+

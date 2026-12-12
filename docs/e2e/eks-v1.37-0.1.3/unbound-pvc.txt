@@ -1,0 +1,31 @@
+# PersistentVolumeClaim names a storage class that does not exist
+# expected: exit 2, first cause pvc-unbound
+# actual:   exit 2, first cause unschedulable
+
+## progress and explanations (stderr)
+[0s] deployment/web: 0/1 available, 1 updated
+No change for 10s. Most likely cause: The scheduler cannot place the pod [1 pod]
+  Evidence: no nodes available to schedule pods
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-unbound-pvc",
+  "summary": "0/1 available, 1 updated",
+  "elapsed_seconds": 50.4,
+  "causes": [
+    {
+      "code": "unschedulable",
+      "title": "The scheduler cannot place the pod",
+      "evidence": "no nodes available to schedule pods",
+      "pods": [
+        "web-58ccf84fb6-q4567"
+      ]
+    }
+  ]
+}
+
+
