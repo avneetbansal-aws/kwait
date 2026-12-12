@@ -19,25 +19,42 @@ class Status:
     reason: str = ""
 
 
+def section(obj: dict, key: str) -> dict:
+    """obj[key] when it is an object, else {}. Custom resources can put any JSON type in metadata, spec or status."""
+    value = obj.get(key) if isinstance(obj, dict) else None
+    return value if isinstance(value, dict) else {}
+
+
+def dicts(obj: dict, key: str) -> list:
+    """The objects in obj[key] when it is a list, else []."""
+    value = obj.get(key) if isinstance(obj, dict) else None
+    return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
+
+
 def condition(obj: dict, ctype: str) -> dict:
-    for cond in (obj.get("status") or {}).get("conditions") or []:
-        if cond.get("type") == ctype:
+    conditions = section(obj, "status").get("conditions")
+    for cond in conditions if isinstance(conditions, list) else []:
+        if isinstance(cond, dict) and cond.get("type") == ctype:
             return cond
     return {}
 
 
 def _n(value) -> int:
-    return int(value or 0)
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError, OverflowError):
+        return 0
 
 
 def _generation_pending(obj: dict) -> bool:
-    gen = (obj.get("metadata") or {}).get("generation")
-    seen = (obj.get("status") or {}).get("observedGeneration")
-    return gen is not None and seen is not None and seen < gen
+    gen = section(obj, "metadata").get("generation")
+    seen = section(obj, "status").get("observedGeneration")
+    numbers = (int, float)
+    return isinstance(gen, numbers) and isinstance(seen, numbers) and seen < gen
 
 
 def _deployment(obj: dict) -> Status:
-    spec, st = obj.get("spec") or {}, obj.get("status") or {}
+    spec, st = section(obj, "spec"), section(obj, "status")
     want = _n(spec.get("replicas", 1))
     updated, total, avail = _n(st.get("updatedReplicas")), _n(st.get("replicas")), _n(st.get("availableReplicas"))
     ready = _n(st.get("readyReplicas"))
@@ -55,7 +72,7 @@ def _deployment(obj: dict) -> Status:
 
 
 def _statefulset(obj: dict) -> Status:
-    spec, st = obj.get("spec") or {}, obj.get("status") or {}
+    spec, st = section(obj, "spec"), section(obj, "status")
     want = _n(spec.get("replicas", 1))
     ready, updated = _n(st.get("readyReplicas")), _n(st.get("updatedReplicas"))
     summary = f"{ready}/{want} ready, {updated} updated"
@@ -70,7 +87,7 @@ def _statefulset(obj: dict) -> Status:
 
 
 def _daemonset(obj: dict) -> Status:
-    st = obj.get("status") or {}
+    st = section(obj, "status")
     desired, ready, updated = _n(st.get("desiredNumberScheduled")), _n(st.get("numberReady")), _n(st.get("updatedNumberScheduled"))
     summary = f"{ready}/{desired} ready, {updated} updated"
     if _generation_pending(obj):
@@ -81,26 +98,26 @@ def _daemonset(obj: dict) -> Status:
 
 
 def _replicaset(obj: dict) -> Status:
-    spec, st = obj.get("spec") or {}, obj.get("status") or {}
+    spec, st = section(obj, "spec"), section(obj, "status")
     want, ready = _n(spec.get("replicas", 1)), _n(st.get("readyReplicas"))
     summary = f"{ready}/{want} ready"
     return Status(READY if ready >= want else PROGRESSING, summary)
 
 
 def _job(obj: dict) -> Status:
-    st = obj.get("status") or {}
+    st = section(obj, "status")
     done, failed = condition(obj, "Complete"), condition(obj, "Failed")
     if failed.get("status") == "True":
         return Status(FAILED, "job failed", failed.get("reason", ""))
     if done.get("status") == "True":
         return Status(READY, "job complete")
-    want = (obj.get("spec") or {}).get("completions")
+    want = section(obj, "spec").get("completions")
     summary = f"{_n(st.get('succeeded'))}/{want if want is not None else '?'} succeeded, {_n(st.get('active'))} active"
     return Status(PROGRESSING, summary)
 
 
 def _pod(obj: dict) -> Status:
-    st = obj.get("status") or {}
+    st = section(obj, "status")
     phase = st.get("phase", "Unknown")
     if phase == "Succeeded":
         return Status(READY, "pod completed")
@@ -115,7 +132,7 @@ def _pod(obj: dict) -> Status:
 
 
 def _generic(obj: dict) -> Status:
-    st = obj.get("status") or {}
+    st = section(obj, "status")
     for bad in ("Failed", "Stalled"):
         cond = condition(obj, bad)
         if cond.get("status") == "True":
@@ -145,4 +162,5 @@ _BY_KIND = {
 
 
 def evaluate(obj: dict) -> Status:
-    return _BY_KIND.get(obj.get("kind", ""), _generic)(obj)
+    kind = obj.get("kind")
+    return _BY_KIND.get(kind if isinstance(kind, str) else "", _generic)(obj)

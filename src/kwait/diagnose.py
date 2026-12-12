@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from .kube import Kube, KubectlError
-from .status import ENDPOINT_KINDS, WORKLOAD_KINDS, condition
+from .status import ENDPOINT_KINDS, WORKLOAD_KINDS, condition, dicts, section
 
 # Lower rank prints first. Hard errors rank above symptoms.
 RANK = {
@@ -63,8 +63,18 @@ class Cause:
 
 
 def _selector(obj: dict) -> str:
-    match = ((obj.get("spec") or {}).get("selector") or {}).get("matchLabels") or {}
+    match = section(section(obj, "spec"), "selector").get("matchLabels") or {}
     return ",".join(f"{k}={v}" for k, v in sorted(match.items()))
+
+
+def _name(obj: dict) -> str:
+    name = section(obj, "metadata").get("name")
+    return name if isinstance(name, str) else ""
+
+
+def _involved(event: dict) -> str:
+    name = section(event, "involvedObject").get("name")
+    return name if isinstance(name, str) else ""
 
 
 def _clip(text: str, limit: int = 300) -> str:
@@ -73,11 +83,13 @@ def _clip(text: str, limit: int = 300) -> str:
 
 
 def _scheduling_causes(pod: dict, kube: Kube, ns: str) -> list:
-    name = pod["metadata"]["name"]
+    name = _name(pod)
     cond = condition(pod, "PodScheduled")
     if cond.get("status") != "False" or cond.get("reason") != "Unschedulable":
         return []
-    message = cond.get("message", "")
+    message = cond.get("message")
+    message = message if isinstance(message, str) else ""
+    clipped = _clip(message)  # clip once: every part without a prefix reuses the whole message as evidence
     causes = []
     body = message.split(": ", 1)[1] if "nodes are available" in message and ": " in message else message
     body = re.split(r"\. ", body, maxsplit=1)[0]
@@ -89,20 +101,20 @@ def _scheduling_causes(pod: dict, kube: Kube, ns: str) -> list:
         m = re.match(r"(\d+) (.*)", part.strip())
         count, desc = (int(m.group(1)), m.group(2)) if m else (1, part.strip())
         low = desc.lower()
-        message_ev = f"{prefix}: {part.strip()}" if prefix and m else message
+        message_ev = _clip(f"{prefix}: {part.strip()}") if prefix and m else clipped
         if "insufficient" in low:
             resource = desc.split("Insufficient", 1)[1].strip().rstrip(".") or "resources"
-            cause = Cause("insufficient-resources", f"No node has enough {resource} for this pod", _clip(message_ev), [name], count)
+            cause = Cause("insufficient-resources", f"No node has enough {resource} for this pod", message_ev, [name], count)
             if "/" in resource:  # extended resource such as nvidia.com/gpu: the scarcest thing the pod asks for
                 cause.rank_override = RANK["insufficient-resources"] - 1
         elif "taint" in low:
-            cause = Cause("taints", "Every node that fits is tainted and the pod does not tolerate the taint", _clip(message_ev), [name], count)
+            cause = Cause("taints", "Every node that fits is tainted and the pod does not tolerate the taint", message_ev, [name], count)
         elif ("affinity" in low and "volume" not in low) or "selector" in low:
-            cause = Cause("affinity", "The node selector or affinity matches no available node", _clip(message_ev), [name], count)
+            cause = Cause("affinity", "The node selector or affinity matches no available node", message_ev, [name], count)
         elif "persistentvolumeclaim" in low or "volume" in low or "unbound" in low:
-            cause = Cause("pvc-unbound", "A PersistentVolumeClaim is not bound", _clip(message_ev), [name], count)
+            cause = Cause("pvc-unbound", "A PersistentVolumeClaim is not bound", message_ev, [name], count)
         else:
-            cause = Cause("unschedulable", "The scheduler cannot place the pod", _clip(message_ev), [name], count)
+            cause = Cause("unschedulable", "The scheduler cannot place the pod", message_ev, [name], count)
         causes.append(cause)
     if not causes:
         causes.append(Cause("unschedulable", "The scheduler cannot place the pod", _clip(message), [name]))
@@ -136,16 +148,16 @@ def _scheduling_causes(pod: dict, kube: Kube, ns: str) -> list:
             c.rank_override = RANK["affinity"] + 1
     for cause in causes:
         if cause.code == "pvc-unbound" and not cause.evidence.startswith("PersistentVolumeClaim"):
-            for vol in (pod.get("spec") or {}).get("volumes") or []:
-                claim = (vol.get("persistentVolumeClaim") or {}).get("claimName")
+            for vol in dicts(section(pod, "spec"), "volumes"):
+                claim = section(vol, "persistentVolumeClaim").get("claimName")
                 if not claim:
                     continue
                 try:
                     pvc = kube.get("pvc", claim, namespace=ns)
                 except KubectlError:
                     continue
-                if (pvc.get("status") or {}).get("phase") == "Pending":
-                    sc = (pvc.get("spec") or {}).get("storageClassName") or "none set"
+                if section(pvc, "status").get("phase") == "Pending":
+                    sc = section(pvc, "spec").get("storageClassName") or "none set"
                     cause.evidence = f"PersistentVolumeClaim {claim} is Pending (storage class: {sc}). {cause.evidence}"
                     break
     return causes
@@ -156,13 +168,15 @@ SET_OPERATORS = {"In": "in", "NotIn": "notin"}
 
 def _term_selector(node_selector: dict, expressions: list) -> Optional[str]:
     """Turn a nodeSelector plus matchExpressions into a kubectl label selector, or None if it cannot be expressed."""
-    parts = [f"{k}={v}" for k, v in sorted(node_selector.items())]
+    parts = [f"{k}={v}" for k, v in sorted(node_selector.items(), key=str)]
     for expr in expressions:
+        if not isinstance(expr, dict):
+            return None
         key, op, values = expr.get("key", ""), expr.get("operator", ""), expr.get("values") or []
-        if not key:
+        if not key or not isinstance(key, str) or not isinstance(values, list):
             return None
         if op in SET_OPERATORS and values:
-            parts.append(f"{key} {SET_OPERATORS[op]} ({','.join(values)})")
+            parts.append(f"{key} {SET_OPERATORS[op]} ({','.join(str(v) for v in values)})")
         elif op == "Exists":
             parts.append(key)
         elif op == "DoesNotExist":
@@ -174,14 +188,14 @@ def _term_selector(node_selector: dict, expressions: list) -> Optional[str]:
 
 def _unmatched_node_constraint(kube: Kube, pod: dict) -> str:
     """Describe the pod's node selector or required node affinity when no node matches it, else return ""."""
-    spec = pod.get("spec") or {}
-    node_selector = spec.get("nodeSelector") or {}
-    required = (((spec.get("affinity") or {}).get("nodeAffinity") or {})
+    spec = section(pod, "spec")
+    node_selector = section(spec, "nodeSelector")
+    required = (section(section(spec, "affinity"), "nodeAffinity")
                 .get("requiredDuringSchedulingIgnoredDuringExecution") or {})
-    terms = required.get("nodeSelectorTerms") or []
+    terms = dicts(required, "nodeSelectorTerms")
     if any(t.get("matchFields") for t in terms):
         return ""
-    selectors = [_term_selector(node_selector, t.get("matchExpressions") or []) for t in terms] if terms else [
+    selectors = [_term_selector(node_selector, dicts(t, "matchExpressions")) for t in terms] if terms else [
         _term_selector(node_selector, [])]
     if None in selectors or "" in selectors:
         return ""
@@ -200,17 +214,17 @@ WELL_KNOWN_LABEL_PREFIXES = ("kubernetes.io/", "beta.kubernetes.io/", "topology.
 
 
 def _required(pod: dict) -> "tuple[dict, list]":
-    spec = pod.get("spec") or {}
-    required = (((spec.get("affinity") or {}).get("nodeAffinity") or {})
+    spec = section(pod, "spec")
+    required = (section(section(spec, "affinity"), "nodeAffinity")
                 .get("requiredDuringSchedulingIgnoredDuringExecution") or {})
-    return spec.get("nodeSelector") or {}, required.get("nodeSelectorTerms") or []
+    return section(spec, "nodeSelector"), dicts(required, "nodeSelectorTerms")
 
 
 def _constraint_text(pod: dict) -> str:
     node_selector, terms = _required(pod)
     parts = [f"{k}={v}" for k, v in sorted(node_selector.items())]
     for t in terms:
-        sel = _term_selector({}, t.get("matchExpressions") or [])
+        sel = _term_selector({}, dicts(t, "matchExpressions"))
         if sel:
             parts.append(sel)
     return " and ".join(parts) or "no labels"
@@ -236,7 +250,7 @@ def _offers(pool_labels: dict, reqs: dict, key: str, values: Optional[list]) -> 
 
 
 def _tolerates(pod: dict, taints: list) -> bool:
-    tolerations = (pod.get("spec") or {}).get("tolerations") or []
+    tolerations = dicts(section(pod, "spec"), "tolerations")
     for taint in taints:
         if taint.get("effect") == "PreferNoSchedule":
             continue
@@ -247,12 +261,12 @@ def _tolerates(pod: dict, taints: list) -> bool:
 
 
 def _pool_fits(pool: dict, pod: dict) -> Optional[bool]:
-    template = (pool.get("spec") or {}).get("template") or {}
-    labels = (template.get("metadata") or {}).get("labels") or {}
-    tspec = template.get("spec") or {}
-    if not _tolerates(pod, tspec.get("taints") or []):
+    template = section(pool, "spec").get("template") or {}
+    labels = section(template, "metadata").get("labels") or {}
+    tspec = section(template, "spec")
+    if not _tolerates(pod, dicts(tspec, "taints")):
         return False
-    reqs = {r.get("key"): r for r in tspec.get("requirements") or []}
+    reqs = {r.get("key"): r for r in dicts(tspec, "requirements")}
     node_selector, terms = _required(pod)
     checks = [_offers(labels, reqs, k, [v]) for k, v in node_selector.items()]
     if terms:
@@ -261,7 +275,7 @@ def _pool_fits(pool: dict, pod: dict) -> Optional[bool]:
             if t.get("matchFields"):
                 return None
             res = []
-            for e in t.get("matchExpressions") or []:
+            for e in dicts(t, "matchExpressions"):
                 op = e.get("operator")
                 if op == "In":
                     res.append(_offers(labels, reqs, e.get("key", ""), e.get("values") or []))
@@ -287,37 +301,37 @@ def _nodepools_that_fit(kube: Kube, pod: dict) -> Optional[tuple]:
         return None
     if not pools:
         return None
-    names = [p["metadata"]["name"] for p in pools]
+    names = [_name(p) for p in pools]
     fits = []
     for p in pools:
         result = _pool_fits(p, pod)
         if result is None:
             return None
         if result:
-            fits.append(p["metadata"]["name"])
+            fits.append(_name(p))
     return names, fits
 
 
 def _missing_storage_class(kube: Kube, pod: dict, ns: str) -> list:
     """A Pending claim whose storage class does not exist never binds, whatever the scheduler says first."""
     out = []
-    for vol in (pod.get("spec") or {}).get("volumes") or []:
-        claim = (vol.get("persistentVolumeClaim") or {}).get("claimName")
+    for vol in dicts(section(pod, "spec"), "volumes"):
+        claim = section(vol, "persistentVolumeClaim").get("claimName")
         if not claim:
             continue
         try:
             pvc = kube.get("pvc", claim, namespace=ns)
         except KubectlError:
             continue
-        sc = (pvc.get("spec") or {}).get("storageClassName")
-        if (pvc.get("status") or {}).get("phase") != "Pending" or not sc:
+        sc = section(pvc, "spec").get("storageClassName")
+        if section(pvc, "status").get("phase") != "Pending" or not sc:
             continue
         try:
             kube.get("storageclass", sc)
         except KubectlError as exc:
             if exc.not_found:
                 out.append(Cause("pvc-unbound", "A PersistentVolumeClaim is not bound",
-                                 f"PersistentVolumeClaim {claim} is Pending and its storage class {sc} does not exist", [pod["metadata"]["name"]]))
+                                 f"PersistentVolumeClaim {claim} is Pending and its storage class {sc} does not exist", [_name(pod)]))
     return out
 
 
@@ -326,15 +340,15 @@ CAPACITY_WORDS = re.compile(r"insufficient\s*(instance\s*)?capacity", re.I)
 
 def _capacity_cause(kube: Kube, pods: list, events: list) -> list:
     """Karpenter and EKS Auto Mode report a cloud capacity shortage on the pod or on the NodeClaim it was nominated for."""
-    names = {p["metadata"]["name"] for p in pods}
+    names = {_name(p) for p in pods}
     claims = set()
     for ev in events:
-        if (ev.get("involvedObject") or {}).get("name") in names and ev.get("reason") == "Nominated":
+        if _involved(ev) in names and ev.get("reason") == "Nominated":
             claims.update(re.findall(r"nodeclaim/([\w.-]+)", ev.get("message", "")))
-    related = [e for e in events if (e.get("involvedObject") or {}).get("name") in names | claims]
+    related = [e for e in events if _involved(e) in names | claims]
     for claim in sorted(claims):
         related += [e for e in kube.items("events", "-A", "--field-selector", f"involvedObject.name={claim}")
-                    if (e.get("involvedObject") or {}).get("name") == claim]
+                    if _involved(e) == claim]
     messages = []
     for ev in related:
         text = ev.get("message", "")
@@ -361,10 +375,10 @@ def _capacity_cause(kube: Kube, pods: list, events: list) -> list:
 
 
 def _vllm_service_links(kube: Kube, pod: dict, ns: str) -> list:
-    spec = pod.get("spec") or {}
+    spec = section(pod, "spec")
     if spec.get("enableServiceLinks") is False:
         return []
-    if not any("vllm" in (c.get("image") or "").lower() for c in spec.get("containers") or []):
+    if not any("vllm" in (c.get("image") or "").lower() for c in dicts(spec, "containers")):
         return []
     try:
         kube.get("svc", "vllm", namespace=ns)
@@ -373,56 +387,66 @@ def _vllm_service_links(kube: Kube, pod: dict, ns: str) -> list:
     return [Cause("vllm-service-links", "A Service named vllm breaks vLLM start-up",
                   "Service vllm exists in this namespace and the pod does not set enableServiceLinks: false, so Kubernetes "
                   "sets VLLM_PORT=tcp://IP:PORT in the container, which vLLM reads as its own port setting and stops. "
-                  "Set enableServiceLinks: false in the pod spec or rename the Service.", [pod["metadata"]["name"]])]
+                  "Set enableServiceLinks: false in the pod spec or rename the Service.", [_name(pod)])]
+
+
+def _container_name(container: dict) -> str:
+    name = container.get("name")
+    return name if isinstance(name, str) else "?"
+
+
+def _memory_limit(container: Optional[dict]) -> str:
+    limit = section(section(container or {}, "resources"), "limits").get("memory")
+    return limit if isinstance(limit, str) else ""
 
 
 def _probe_text(container: dict) -> str:
-    probe = container.get("readinessProbe") or {}
+    probe = section(container, "readinessProbe")
     if "httpGet" in probe:
-        http = probe["httpGet"]
+        http = section(probe, "httpGet")
         return f"HTTP GET {http.get('path', '/')} on port {http.get('port')}"
     if "tcpSocket" in probe:
         return f"TCP connect to port {probe['tcpSocket'].get('port')}"
     if "grpc" in probe:
         return f"gRPC check on port {probe['grpc'].get('port')}"
     if "exec" in probe:
-        return "exec command " + " ".join(probe["exec"].get("command") or [])
+        return "exec command " + " ".join(str(c) for c in section(probe, "exec").get("command") or [])
     return ""
 
 
 def _container_causes(pod: dict, events: list) -> list:
-    name = pod["metadata"]["name"]
-    status = pod.get("status") or {}
-    specs = {c["name"]: c for c in (pod.get("spec") or {}).get("containers") or []}
+    name = _name(pod)
+    status = section(pod, "status")
+    specs = {c["name"]: c for c in dicts(section(pod, "spec"), "containers") if isinstance(c.get("name"), str)}
     causes = []
-    all_statuses = (status.get("initContainerStatuses") or []) + (status.get("containerStatuses") or [])
+    all_statuses = (dicts(status, "initContainerStatuses")) + (dicts(status, "containerStatuses"))
     for cs in all_statuses:
-        cname = cs.get("name", "?")
-        state = cs.get("state") or {}
-        waiting = state.get("waiting") or {}
+        cname = _container_name(cs)
+        state = section(cs, "state")
+        waiting = section(state, "waiting")
         reason = waiting.get("reason", "")
-        last = (cs.get("lastState") or {}).get("terminated") or {}
+        last = section(cs, "lastState").get("terminated") or {}
         if reason in ("ErrImagePull", "ImagePullBackOff", "InvalidImageName"):
             causes.append(Cause("image-pull", "The container image cannot be pulled", _clip(f'container "{cname}" image "{cs.get("image", "")}": {waiting.get("message", reason)}'), [name]))
         elif reason in ("CreateContainerConfigError", "CreateContainerError", "RunContainerError"):
             causes.append(Cause("config-error", "The container cannot be created from its configuration", _clip(f'container "{cname}": {waiting.get("message", reason)}'), [name]))
-        elif reason == "CrashLoopBackOff" or (state.get("terminated") or {}).get("exitCode", 0) not in (0, None) and _n(cs.get("restartCount")) > 0:
-            term = last or state.get("terminated") or {}
+        elif reason == "CrashLoopBackOff" or section(state, "terminated").get("exitCode", 0) not in (0, None) and _n(cs.get("restartCount")) > 0:
+            term = last or section(state, "terminated")
             if term.get("reason") == "OOMKilled":
-                limit = ((specs.get(cname) or {}).get("resources") or {}).get("limits", {}).get("memory", "not set")
+                limit = _memory_limit(specs.get(cname)) or "not set"
                 causes.append(Cause("oom-killed", "The container ran out of memory and was killed", f'container "{cname}" was OOMKilled (exit code {term.get("exitCode", "?")}, memory limit {limit}, restarts {cs.get("restartCount", 0)})', [name]))
-            elif term.get("exitCode") == 137 and ((specs.get(cname) or {}).get("resources") or {}).get("limits", {}).get("memory"):
-                limit = specs[cname]["resources"]["limits"]["memory"]
+            elif term.get("exitCode") == 137 and _memory_limit(specs.get(cname)):
+                limit = _memory_limit(specs[cname])
                 causes.append(Cause("oom-killed", "The container was killed with SIGKILL and most likely ran out of memory", f'container "{cname}" exited with code 137 (reason: {term.get("reason", "unknown")}) and has a memory limit of {limit}, restarts {cs.get("restartCount", 0)}', [name]))
             else:
                 causes.append(Cause("crash-loop", "The container keeps crashing", f'container "{cname}" last exit: {term.get("reason", "unknown")} (exit code {term.get("exitCode", "?")}), restarts {cs.get("restartCount", 0)}', [name]))
     if causes:
         return causes
     # All containers run but at least one is not ready: look at the readiness probe.
-    not_ready = [cs for cs in status.get("containerStatuses") or [] if not cs.get("ready") and "running" in (cs.get("state") or {})]
+    not_ready = [cs for cs in dicts(status, "containerStatuses") if not cs.get("ready") and "running" in section(cs, "state")]
     if status.get("phase") == "Running" and not_ready:
-        cname = not_ready[0].get("name", "?")
-        fail = [e for e in events if e.get("reason") == "Unhealthy" and (e.get("involvedObject") or {}).get("name") == name and "Readiness" in e.get("message", "")]
+        cname = _container_name(not_ready[0])
+        fail = [e for e in events if e.get("reason") == "Unhealthy" and _involved(e) == name and "Readiness" in e.get("message", "")]
         probe = _probe_text(specs.get(cname) or {})
         if fail:
             last_event = sorted(fail, key=lambda e: e.get("lastTimestamp") or e.get("eventTime") or "")[-1]
@@ -438,11 +462,11 @@ def _n(value) -> int:
 
 
 def _gate_causes(pod: dict) -> list:
-    gates = (pod.get("spec") or {}).get("readinessGates") or []
-    status = pod.get("status") or {}
+    gates = dicts(section(pod, "spec"), "readinessGates")
+    status = section(pod, "status")
     if not gates or not all(cs.get("ready") for cs in status.get("containerStatuses") or [{}]):
         return []
-    name = pod["metadata"]["name"]
+    name = _name(pod)
     out = []
     for gate in gates:
         cond = condition(pod, gate.get("conditionType", ""))
@@ -458,7 +482,7 @@ CREATE_FAILURE_CODES = {"quota-exceeded", "webhook-denied", "policy-denied", "po
 def _create_failure_causes(owner: dict, replicasets: list, events: list) -> list:
     messages = []
     for rs in replicasets:
-        if _n((rs.get("spec") or {}).get("replicas")) == 0:
+        if _n(section(rs, "spec").get("replicas")) == 0:
             continue
         cond = condition(rs, "ReplicaFailure")
         if cond.get("status") == "True":
@@ -486,8 +510,8 @@ def _create_failure_causes(owner: dict, replicasets: list, events: list) -> list
 def ready_endpoint_count(slices: list) -> int:
     total = 0
     for sl in slices:
-        for ep in sl.get("endpoints") or []:
-            if (ep.get("conditions") or {}).get("ready") is not False:
+        for ep in dicts(sl, "endpoints"):
+            if section(ep, "conditions").get("ready") is not False:
                 total += 1
     return total
 
@@ -496,17 +520,17 @@ def endpoint_problems(kube: Kube, obj: dict, ns: str) -> list:
     """Return (service name, ready endpoint count) for every Service that selects this resource and has none."""
     kind = obj.get("kind")
     if kind == "Pod":
-        labels = (obj.get("metadata") or {}).get("labels") or {}
+        labels = section(obj, "metadata").get("labels") or {}
     else:
-        labels = (((obj.get("spec") or {}).get("template") or {}).get("metadata") or {}).get("labels") or {}
+        labels = (section(section(obj, "spec"), "template").get("metadata") or {}).get("labels") or {}
     if not labels:
         return []
     problems = []
     for svc in kube.items("svc", namespace=ns):
-        selector = (svc.get("spec") or {}).get("selector") or {}
+        selector = section(svc, "spec").get("selector") or {}
         if not selector or any(labels.get(k) != v for k, v in selector.items()):
             continue
-        sname = svc["metadata"]["name"]
+        sname = _name(svc)
         slices = kube.items("endpointslices", "-l", f"kubernetes.io/service-name={sname}", namespace=ns)
         count = ready_endpoint_count(slices)
         if count == 0:
@@ -516,9 +540,9 @@ def endpoint_problems(kube: Kube, obj: dict, ns: str) -> list:
 
 def diagnose(kube: Kube, obj: dict, namespace: str, check_endpoints: bool = False, pods_ready: Optional[bool] = None) -> list:
     """Return causes, most likely first."""
-    kind = obj.get("kind", "")
-    meta = obj.get("metadata") or {}
-    name = meta.get("name", "")
+    kind = obj.get("kind")
+    kind = kind if isinstance(kind, str) else ""
+    name = _name(obj)
     pods, replicasets = [], []
     if kind == "Pod":
         pods = [obj]
@@ -528,8 +552,8 @@ def diagnose(kube: Kube, obj: dict, namespace: str, check_endpoints: bool = Fals
             pods = kube.items("pods", "-l", sel, namespace=namespace)
             if kind == "Deployment":
                 replicasets = kube.items("rs", "-l", sel, namespace=namespace)
-    names = {name} | {p["metadata"]["name"] for p in pods} | {r["metadata"]["name"] for r in replicasets}
-    events = [e for e in kube.items("events", namespace=namespace) if (e.get("involvedObject") or {}).get("name") in names]
+    names = {name} | {_name(p) for p in pods} | {_name(r) for r in replicasets}
+    events = [e for e in kube.items("events", namespace=namespace) if _involved(e) in names]
 
     causes = []
     if kind in WORKLOAD_KINDS or kind == "Job":
@@ -539,7 +563,7 @@ def diagnose(kube: Kube, obj: dict, namespace: str, check_endpoints: bool = Fals
         if failed.get("status") == "True":
             causes.append(Cause("job-failed", f"The job failed ({failed.get('reason', 'unknown')})", _clip(failed.get("message", ""))))
     for pod in pods:
-        if (pod.get("status") or {}).get("phase") in ("Succeeded",):
+        if section(pod, "status").get("phase") in ("Succeeded",):
             continue
         causes += _scheduling_causes(pod, kube, namespace)
         found = _container_causes(pod, events)
