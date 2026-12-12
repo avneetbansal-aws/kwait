@@ -82,3 +82,18 @@ def test_key_not_in_output_when_completion_error_echoes_headers(capsys, monkeypa
 def test_key_not_in_progress_text_on_connection_error(capsys, monkeypatch):
     code, out, err = run(capsys, monkeypatch, "http://127.0.0.1:9", "--timeout", "1", "--interval", "0.2")
     assert code == 2 and KEY not in out + err
+
+
+def test_key_with_quote_and_backslash_is_redacted_in_a_json_error_body(capsys, monkeypatch):
+    odd = 'sk-"quoted\\slash'
+    monkeypatch.setenv("MY_KEY", odd)
+    with FakeLlm(require_key="another-key", echo_request=True) as s:
+        code = cli.main(
+            ["deployment/web", "-n", NS, "--settle", "0", "--llm-url", s.url, "--api-key-env", "MY_KEY"]
+            + ["--json", "--fail-fast", "--timeout", "5", "--interval", "0.2"],
+            kube=Cluster(deployment()).kube(),
+        )
+    out = capsys.readouterr()
+    assert code == 1
+    assert "quoted" not in out.out + out.err
+    assert "[redacted]" in out.out

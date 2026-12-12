@@ -144,11 +144,15 @@ def _request(method: str, url: str, key: str, body: Optional[dict], timeout: flo
 
 def _redact(text: str, key: str) -> str:
     """A server may echo the request or the Authorization header in an error body. The key never leaves here."""
-    return text.replace(key, "[redacted]") if key else text
+    if not key:
+        return text
+    # A JSON body escapes quotes and backslashes, so the escaped form is replaced as well.
+    escaped = json.dumps(key)[1:-1]
+    return text.replace(key, "[redacted]").replace(escaped, "[redacted]")
 
 
-def _error_message(text: str) -> str:
-    return clean(_error_text(text))
+def _error_message(text: str, key: str = "") -> str:
+    return clean(_redact(_error_text(text), key))
 
 
 def _error_text(text: str) -> str:
@@ -166,7 +170,7 @@ def _error_text(text: str) -> str:
     return " ".join(text.split())[:200]
 
 
-def _net_failure(exc: Exception, timeout: float) -> str:
+def _net_failure(exc: Exception, timeout: float, key: str = "") -> str:
     reason = getattr(exc, "reason", exc)
     if isinstance(reason, (socket.timeout, TimeoutError)):
         return f"no answer within {timeout:g}s"
@@ -174,7 +178,7 @@ def _net_failure(exc: Exception, timeout: float) -> str:
         return "connection refused"
     if isinstance(reason, ConnectionResetError):
         return "connection reset by the server"
-    return clean(str(reason))[:200]
+    return clean(_redact(str(reason), key))[:200]
 
 
 def probe(cfg: LlmConfig, base: str) -> Rung:
@@ -184,7 +188,7 @@ def probe(cfg: LlmConfig, base: str) -> Rung:
     try:
         status, text = _request("GET", base + "/models", cfg.api_key, None, cfg.connect_timeout)
     except (urllib.error.URLError, OSError) as exc:
-        why = _net_failure(exc, cfg.connect_timeout)
+        why = _net_failure(exc, cfg.connect_timeout, cfg.api_key)
         return Rung(
             "connect",
             False,
@@ -198,16 +202,16 @@ def probe(cfg: LlmConfig, base: str) -> Rung:
             "models",
             False,
             status,
-            _error_message(text),
+            _error_message(text, cfg.api_key),
             time.monotonic() - started,
             cause=Cause(
                 "llm-auth",
                 "The LLM endpoint rejected the API key",
-                f"GET {base}/models returned HTTP {status}: {_error_message(text)}. Set --api-key-env to the name of the variable that holds the key.",
+                f"GET {base}/models returned HTTP {status}: {_error_message(text, cfg.api_key)}. Set --api-key-env to the name of the variable that holds the key.",
             ),
         )
     if status != 200:
-        msg = _error_message(text)
+        msg = _error_message(text, cfg.api_key)
         code = "llm-loading" if status == 503 or LOADING_WORDS.search(msg) else "llm-error"
         title = (
             "The server is up but says it is not ready (model still loading)"
@@ -274,7 +278,7 @@ def probe(cfg: LlmConfig, base: str) -> Rung:
     try:
         status, text = _request("POST", base + path, cfg.api_key, body, cfg.timeout)
     except (urllib.error.URLError, OSError) as exc:
-        why = _net_failure(exc, cfg.timeout)
+        why = _net_failure(exc, cfg.timeout, cfg.api_key)
         slow = why.startswith("no answer")
         return Rung(
             "completion",
@@ -293,7 +297,7 @@ def probe(cfg: LlmConfig, base: str) -> Rung:
         )
     seconds = time.monotonic() - t0
     if status != 200:
-        msg = _error_message(text)
+        msg = _error_message(text, cfg.api_key)
         if status in (401, 403):
             cause = Cause(
                 "llm-auth", "The LLM endpoint rejected the API key", f"POST {base}{path} returned HTTP {status}: {msg}"
@@ -339,11 +343,17 @@ def probe(cfg: LlmConfig, base: str) -> Rung:
             cause=Cause(
                 "llm-empty",
                 "The server answered HTTP 200 but the completion is empty",
-                f"POST {base}{path} returned no text in choices[0] ({_error_message(text)[:120]})",
+                f"POST {base}{path} returned no text in choices[0] ({_error_message(text, cfg.api_key)[:120]})",
             ),
         )
     return Rung(
-        "completion", True, status, "ok", seconds, model=model, sample=clean(" ".join(str(answer).split())[:80])
+        "completion",
+        True,
+        status,
+        "ok",
+        seconds,
+        model=model,
+        sample=clean(_redact(" ".join(str(answer).split())[:80], cfg.api_key)),
     )
 
 
