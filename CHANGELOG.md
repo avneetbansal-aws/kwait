@@ -14,6 +14,16 @@ All notable changes are listed here. The format follows Keep a Changelog and the
 - With slow kubectl calls (an exec credential plugin such as `aws eks get-token`), kwait ran far past `--timeout`. Every kubectl call now gets the time left as `--request-timeout`, the kubectl process is stopped at the deadline, and no call starts after `--timeout` plus a grace of 10% (at most 10 seconds). The stall message reports the time without change, measured before the explanation is computed. (#4)
 - README: the unit test code block was broken.
 
+### Security
+
+- `--llm-url` accepted any URL scheme, and Python's `urllib` also opens `file:` and `ftp:` URLs. kwait now refuses every scheme other than `http` and `https` before opening the URL.
+- The GitHub Actions workflows pin every third-party action by commit SHA, set minimal permissions, and do not keep the checkout token. CodeQL, OpenSSF Scorecard and Dependabot are set up for the repository.
+
+### Changed
+
+- Package metadata uses an SPDX licence expression (needs setuptools 77 or newer to build) and lists project URLs and more classifiers.
+- README: a comparison with `kubectl describe`, `kubectl wait`, kube-health, why-pending, why-fail, k8sgpt, HolmesGPT and Popeye.
+
 ## 0.1.2 - 2026-12-08
 
 ### Fixed
