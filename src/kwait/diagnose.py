@@ -109,7 +109,7 @@ def _scheduling_causes(pod: dict, kube: Kube, ns: str) -> list:
         low = desc.lower()
         message_ev = _clip(f"{prefix}: {part.strip()}") if prefix and m else clipped
         if "insufficient" in low:
-            resource = desc.split("Insufficient", 1)[1].strip().rstrip(".") or "resources"
+            resource = re.split("insufficient", desc, maxsplit=1, flags=re.I)[1].strip().rstrip(".") or "resources"
             cause = Cause(
                 "insufficient-resources", f"No node has enough {resource} for this pod", message_ev, [name], count
             )
