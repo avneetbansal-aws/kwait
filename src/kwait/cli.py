@@ -66,8 +66,26 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def dash_value(args: argparse.Namespace) -> Optional[str]:
+    """Name the first resource, namespace, context or service value that starts with a dash.
+
+    argparse rejects most of these, but `--namespace=-x` gets through. A value with a leading dash would be read by
+    kubectl as an option, so it is refused here instead of relying on the parser.
+    """
+    named = [("resource", v) for v in args.resource]
+    named += [("namespace", args.namespace), ("context", args.context), ("--llm-service", args.llm_service)]
+    for label, value in named:
+        if value and value.startswith("-"):
+            return f"{label} value {value!r} starts with a dash"
+    return None
+
+
 def main(argv: Optional[list] = None, kube: Optional[Kube] = None) -> int:
     args = build_parser().parse_args(argv)
+    problem = dash_value(args)
+    if problem:
+        print(f"kwait: {problem}. Values passed to kubectl must not start with -", file=sys.stderr)
+        return EXIT_ERROR
     if len(args.resource) > 2:
         print("kwait: give one resource, for example deploy/web", file=sys.stderr)
         return EXIT_ERROR
