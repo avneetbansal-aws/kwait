@@ -18,12 +18,12 @@
   "elapsed_seconds": 13.6,
   "causes": [],
   "llm": {
-    "base_url": "http://127.0.0.1:48253/v1",
+    "base_url": "http://127.0.0.1:46611/v1",
     "model": "sim-model",
     "highest_rung_passed": "completion",
     "kubernetes_ready_at_seconds": 2.0,
-    "first_completion_at_seconds": 13.6,
-    "gap_seconds": 11.6,
+    "first_completion_at_seconds": 3.1,
+    "gap_seconds": 1.1,
     "attempts": 6,
     "completion_sample": "ready"
   }

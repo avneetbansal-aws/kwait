@@ -15,7 +15,7 @@
   "name": "agent",
   "namespace": "kw-daemonset",
   "summary": "1/1 ready, 1 updated",
-  "elapsed_seconds": 12.6,
+  "elapsed_seconds": 12.5,
   "causes": []
 }
 

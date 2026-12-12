@@ -6,7 +6,7 @@
 [0s] deployment/llm: 0/1 available, 1 updated
 [2s] deployment/llm: 1/1 available, 1 updated, LLM models failing (no models listed)
 No change for 10s. Most likely cause: The server lists no models
-  Evidence: GET http://127.0.0.1:49009/v1/models returned HTTP 200 with an empty model list. The model may still be loading or not pulled yet.
+  Evidence: GET http://127.0.0.1:47175/v1/models returned HTTP 200 with an empty model list. The model may still be loading or not pulled yet.
 
 ## result (stdout)
 {
@@ -21,18 +21,18 @@ No change for 10s. Most likely cause: The server lists no models
     {
       "code": "llm-model-missing",
       "title": "The server lists no models",
-      "evidence": "GET http://127.0.0.1:49009/v1/models returned HTTP 200 with an empty model list. The model may still be loading or not pulled yet.",
+      "evidence": "GET http://127.0.0.1:47175/v1/models returned HTTP 200 with an empty model list. The model may still be loading or not pulled yet.",
       "pods": []
     }
   ],
   "llm": {
-    "base_url": "http://127.0.0.1:49009/v1",
+    "base_url": "http://127.0.0.1:47175/v1",
     "model": "",
     "highest_rung_passed": "connect",
     "kubernetes_ready_at_seconds": 2.0,
     "first_completion_at_seconds": null,
     "gap_seconds": null,
-    "attempts": 21,
+    "attempts": 22,
     "completion_sample": ""
   }
 }

@@ -15,7 +15,7 @@
   "name": "db",
   "namespace": "kw-statefulset",
   "summary": "2/2 ready, 2 updated",
-  "elapsed_seconds": 12.5,
+  "elapsed_seconds": 12.6,
   "causes": []
 }
 

@@ -15,7 +15,7 @@
   "name": "web",
   "namespace": "kw-slow-start",
   "summary": "2/2 available, 2 updated",
-  "elapsed_seconds": 20.8,
+  "elapsed_seconds": 20.6,
   "causes": []
 }
 

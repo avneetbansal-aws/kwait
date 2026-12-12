@@ -13,14 +13,14 @@
   "name": "web",
   "namespace": "kw-bad-image-fail-fast",
   "summary": "0/1 available, 1 updated",
-  "elapsed_seconds": 2.0,
+  "elapsed_seconds": 2.1,
   "causes": [
     {
       "code": "image-pull",
       "title": "The container image cannot be pulled",
       "evidence": "container \"app\" image \"nginx:does-not-exist\": rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist\": failed to resolve reference \"docker.io/library/nginx:does-not-exist\": docker.io/library/nginx:does-not-exist: not found",
       "pods": [
-        "web-665d7cbf59-kqxz9"
+        "web-665d7cbf59-zlrhf"
       ]
     }
   ]

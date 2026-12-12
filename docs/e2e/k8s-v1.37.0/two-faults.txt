@@ -17,22 +17,22 @@ Also possible (2): The container keeps crashing [1 pod]
   "name": "web",
   "namespace": "kw-two-faults",
   "summary": "0/1 available, 1 updated",
-  "elapsed_seconds": 90.8,
+  "elapsed_seconds": 90.2,
   "causes": [
     {
       "code": "image-pull",
       "title": "The container image cannot be pulled",
       "evidence": "container \"sidecar\" image \"nginx:does-not-exist\": rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist\": failed to resolve reference \"docker.io/library/nginx:does-not-exist\": docker.io/library/nginx:does-not-exist: not found",
       "pods": [
-        "web-86c6bbdb5b-plkkd"
+        "web-86c6bbdb5b-hcjmd"
       ]
     },
     {
       "code": "crash-loop",
       "title": "The container keeps crashing",
-      "evidence": "container \"app\" last exit: Error (exit code 1), restarts 3",
+      "evidence": "container \"app\" last exit: Error (exit code 1), restarts 4",
       "pods": [
-        "web-86c6bbdb5b-plkkd"
+        "web-86c6bbdb5b-hcjmd"
       ]
     }
   ]

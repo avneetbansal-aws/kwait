@@ -14,20 +14,20 @@
   "name": "llm",
   "namespace": "kw-llm-sim-auth-missing",
   "summary": "1/1 available, 1 updated, LLM models failing (Invalid API key)",
-  "elapsed_seconds": 2.1,
+  "elapsed_seconds": 2.0,
   "causes": [
     {
       "code": "llm-auth",
       "title": "The LLM endpoint rejected the API key",
-      "evidence": "GET http://127.0.0.1:55089/v1/models returned HTTP 401: Invalid API key. Set --api-key-env to the name of the variable that holds the key.",
+      "evidence": "GET http://127.0.0.1:51151/v1/models returned HTTP 401: Invalid API key. Set --api-key-env to the name of the variable that holds the key.",
       "pods": []
     }
   ],
   "llm": {
-    "base_url": "http://127.0.0.1:55089/v1",
+    "base_url": "http://127.0.0.1:51151/v1",
     "model": "",
     "highest_rung_passed": "connect",
-    "kubernetes_ready_at_seconds": 2.1,
+    "kubernetes_ready_at_seconds": 2.0,
     "first_completion_at_seconds": null,
     "gap_seconds": null,
     "attempts": 1,

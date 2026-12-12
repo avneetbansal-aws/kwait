@@ -4,12 +4,10 @@
 
 ## progress and explanations (stderr)
 [0s] deployment/web: 0/1 available, 1 updated
-[2s] deployment/web: 1/1 available, 1 updated, checking that it stays ready for 10s
-[4s] deployment/web: 0/1 available, 1 updated
-[12s] deployment/web: 1/1 available, 1 updated, checking that it stays ready for 10s
-[14s] deployment/web: 0/1 available, 1 updated
 No change for 10s. Most likely cause: The container ran out of memory and was killed [1 pod]
-  Evidence: container "app" was OOMKilled (exit code 137, memory limit 40Mi, restarts 2)
+  Evidence: container "app" was OOMKilled (exit code 137, memory limit 40Mi, restarts 1)
+[14s] deployment/web: 1/1 available, 1 updated, checking that it stays ready for 10s
+[16s] deployment/web: 0/1 available, 1 updated
 
 ## result (stdout)
 {
@@ -19,14 +17,14 @@ No change for 10s. Most likely cause: The container ran out of memory and was ki
   "name": "web",
   "namespace": "kw-oom-killed-r2",
   "summary": "0/1 available, 1 updated",
-  "elapsed_seconds": 91.0,
+  "elapsed_seconds": 90.1,
   "causes": [
     {
       "code": "oom-killed",
       "title": "The container ran out of memory and was killed",
       "evidence": "container \"app\" was OOMKilled (exit code 137, memory limit 40Mi, restarts 3)",
       "pods": [
-        "web-75ff4f9b5b-n8jvk"
+        "web-75ff4f9b5b-7rzrq"
       ]
     }
   ]

@@ -4,10 +4,11 @@
 
 ## progress and explanations (stderr)
 [0s] deployment/web: 0/1 available, 1 updated
+[2s] deployment/web: 1/1 available, 1 updated, checking that it stays ready for 10s
+[4s] deployment/web: 0/1 available, 1 updated
 No change for 10s. Most likely cause: The container keeps crashing [1 pod]
-  Evidence: container "app" last exit: Error (exit code 1), restarts 1
-[88s] deployment/web: 1/1 available, 1 updated, checking that it stays ready for 10s
-[90s] deployment/web: 0/1 available, 1 updated
+  Evidence: container "app" last exit: Error (exit code 1), restarts 2
+[90s] deployment/web: 1/1 available, 1 updated, checking that it stays ready for 10s
 
 ## result (stdout)
 {
@@ -16,15 +17,15 @@ No change for 10s. Most likely cause: The container keeps crashing [1 pod]
   "kind": "Deployment",
   "name": "web",
   "namespace": "kw-crash-loop-r3",
-  "summary": "0/1 available, 1 updated",
-  "elapsed_seconds": 90.8,
+  "summary": "1/1 available, 1 updated, checking that it stays ready for 10s",
+  "elapsed_seconds": 90.3,
   "causes": [
     {
       "code": "crash-loop",
       "title": "The container keeps crashing",
-      "evidence": "container \"app\" last exit: Error (exit code 1), restarts 4",
+      "evidence": "container \"app\" last exit: Error (exit code 1), restarts 2",
       "pods": [
-        "web-9675b74c7-2vgft"
+        "web-9675b74c7-fdhs9"
       ]
     }
   ]

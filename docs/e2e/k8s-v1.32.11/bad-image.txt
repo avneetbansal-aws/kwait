@@ -15,14 +15,14 @@ No change for 10s. Most likely cause: The container image cannot be pulled [1 po
   "name": "web",
   "namespace": "kw-bad-image",
   "summary": "0/1 available, 1 updated",
-  "elapsed_seconds": 45.3,
+  "elapsed_seconds": 45.2,
   "causes": [
     {
       "code": "image-pull",
       "title": "The container image cannot be pulled",
       "evidence": "container \"app\" image \"nginx:does-not-exist\": Back-off pulling image \"nginx:does-not-exist\": ErrImagePull: rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist\": failed to resolve reference \"docker.io/library/nginx:does-not-exist\": docker.io/li...",
       "pods": [
-        "web-665d7cbf59-x4x86"
+        "web-665d7cbf59-pqsr6"
       ]
     }
   ]

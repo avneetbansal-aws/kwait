@@ -20,7 +20,7 @@ It is a small Python program with no dependencies. It calls `kubectl`, so it use
 
 ## Adoption and tested scenarios
 
-**Maturity.** Version 0.1.2. The exit codes 0 to 3 are the stable interface. The wording of explanations and the JSON fields may still change before 1.0. The tool is read-only: the tests fail if it ever runs a `kubectl` verb other than `get`.
+**Maturity.** Version 0.1.3. The exit codes 0 to 3 are the stable interface. The wording of explanations and the JSON fields may still change before 1.0. The tool is read-only: the tests fail if it ever runs a `kubectl` verb other than `get`.
 
 **Where it fits.** Use it where a script needs to know that a deployment finished, and where a person needs to know why it did not. It replaces `kubectl rollout status` or `kubectl wait` in a CI/CD step after `kubectl apply`, `helm upgrade` or a GitOps sync, and works for any resource with a `Ready` or `Available` condition. A step that fails now says which cause is most likely instead of printing a timeout.
 

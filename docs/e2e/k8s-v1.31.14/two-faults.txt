@@ -3,8 +3,7 @@
 # actual:   exit 2, first cause image-pull
 
 ## progress and explanations (stderr)
-[0s] deployment/web: 0/1 available, 0 updated
-[2s] deployment/web: 0/1 available, 1 updated
+[0s] deployment/web: 0/1 available, 1 updated
 No change for 10s. Most likely cause: The container image cannot be pulled [1 pod]
   Evidence: container "sidecar" image "nginx:does-not-exist": Back-off pulling image "nginx:does-not-exist"
 Also possible (2): The container keeps crashing [1 pod]
@@ -18,14 +17,14 @@ Also possible (2): The container keeps crashing [1 pod]
   "name": "web",
   "namespace": "kw-two-faults",
   "summary": "0/1 available, 1 updated",
-  "elapsed_seconds": 90.3,
+  "elapsed_seconds": 90.2,
   "causes": [
     {
       "code": "image-pull",
       "title": "The container image cannot be pulled",
       "evidence": "container \"sidecar\" image \"nginx:does-not-exist\": rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist\": failed to resolve reference \"docker.io/library/nginx:does-not-exist\": docker.io/library/nginx:does-not-exist: not found",
       "pods": [
-        "web-7956b58fd8-v4fgp"
+        "web-7956b58fd8-f9llj"
       ]
     },
     {
@@ -33,7 +32,7 @@ Also possible (2): The container keeps crashing [1 pod]
       "title": "The container keeps crashing",
       "evidence": "container \"app\" last exit: Error (exit code 1), restarts 4",
       "pods": [
-        "web-7956b58fd8-v4fgp"
+        "web-7956b58fd8-f9llj"
       ]
     }
   ]

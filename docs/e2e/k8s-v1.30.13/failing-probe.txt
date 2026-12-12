@@ -15,14 +15,14 @@ No change for 10s. Most likely cause: The readiness probe is failing [1 pod]
   "name": "web",
   "namespace": "kw-failing-probe",
   "summary": "0/1 available, 1 updated",
-  "elapsed_seconds": 62.1,
+  "elapsed_seconds": 60.2,
   "causes": [
     {
       "code": "probe-failing",
       "title": "The readiness probe is failing",
       "evidence": "container \"app\" (HTTP GET /nope on port 80): Readiness probe failed: HTTP probe failed with statuscode: 404",
       "pods": [
-        "web-6dbcb6555f-lnz5k"
+        "web-6dbcb6555f-lv4qt"
       ]
     }
   ]

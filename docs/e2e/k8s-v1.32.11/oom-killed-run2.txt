@@ -15,14 +15,14 @@ No change for 10s. Most likely cause: The container ran out of memory and was ki
   "name": "web",
   "namespace": "kw-oom-killed-r2",
   "summary": "0/1 available, 1 updated",
-  "elapsed_seconds": 90.2,
+  "elapsed_seconds": 90.1,
   "causes": [
     {
       "code": "oom-killed",
       "title": "The container ran out of memory and was killed",
       "evidence": "container \"app\" was OOMKilled (exit code 137, memory limit 40Mi, restarts 4)",
       "pods": [
-        "web-5494946d79-bvrzx"
+        "web-5494946d79-b5nzq"
       ]
     }
   ]

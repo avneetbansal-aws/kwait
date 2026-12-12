@@ -15,14 +15,14 @@ No change for 10s. Most likely cause: The container keeps crashing [1 pod]
   "name": "web",
   "namespace": "kw-crash-loop-r2",
   "summary": "0/1 available, 1 updated",
-  "elapsed_seconds": 91.9,
+  "elapsed_seconds": 90.2,
   "causes": [
     {
       "code": "crash-loop",
       "title": "The container keeps crashing",
       "evidence": "container \"app\" last exit: Error (exit code 1), restarts 3",
       "pods": [
-        "web-747fb9fb69-rrbgw"
+        "web-747fb9fb69-cs4dx"
       ]
     }
   ]

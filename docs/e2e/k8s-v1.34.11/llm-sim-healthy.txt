@@ -15,15 +15,15 @@
   "name": "llm",
   "namespace": "kw-llm-sim-healthy",
   "summary": "1/1 available, 1 updated, LLM completion ok (sim-model)",
-  "elapsed_seconds": 13.5,
+  "elapsed_seconds": 13.7,
   "causes": [],
   "llm": {
-    "base_url": "http://127.0.0.1:59955/v1",
+    "base_url": "http://127.0.0.1:51717/v1",
     "model": "sim-model",
     "highest_rung_passed": "completion",
     "kubernetes_ready_at_seconds": 2.0,
-    "first_completion_at_seconds": 13.5,
-    "gap_seconds": 11.5,
+    "first_completion_at_seconds": 3.2,
+    "gap_seconds": 1.1,
     "attempts": 6,
     "completion_sample": "ready"
   }

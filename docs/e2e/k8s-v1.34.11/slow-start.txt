@@ -4,8 +4,9 @@
 
 ## progress and explanations (stderr)
 [0s] deployment/web: 0/2 available, 2 updated
-[10s] deployment/web: 2/2 available, 2 updated, checking that it stays ready for 10s
-[20s] deployment/web: 2/2 available, 2 updated
+No change for 19s. No known cause found. Run kubectl describe on the resource and its pods for more detail.
+[106s] deployment/web: 2/2 available, 2 updated, checking that it stays ready for 10s
+[117s] deployment/web: 2/2 available, 2 updated
 
 ## result (stdout)
 {
@@ -15,7 +16,7 @@
   "name": "web",
   "namespace": "kw-slow-start",
   "summary": "2/2 available, 2 updated",
-  "elapsed_seconds": 20.6,
+  "elapsed_seconds": 118.0,
   "causes": []
 }
 

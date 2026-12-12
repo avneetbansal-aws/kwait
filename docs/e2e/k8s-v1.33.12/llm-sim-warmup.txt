@@ -6,8 +6,8 @@
 [0s] deployment/llm: 0/1 available, 1 updated
 [2s] deployment/llm: 1/1 available, 1 updated, LLM completion failing (Model is loading)
 No change for 10s. Most likely cause: The model is listed but the server cannot complete yet
-  Evidence: POST http://127.0.0.1:39979/v1/chat/completions returned HTTP 503: Model is loading
-[46s] deployment/llm: 1/1 available, 1 updated, LLM completion ok (sim-model)
+  Evidence: POST http://127.0.0.1:48947/v1/chat/completions returned HTTP 503: Model is loading
+[47s] deployment/llm: 1/1 available, 1 updated, LLM completion ok (sim-model)
 
 ## result (stdout)
 {
@@ -17,15 +17,15 @@ No change for 10s. Most likely cause: The model is listed but the server cannot 
   "name": "llm",
   "namespace": "kw-llm-sim-warmup",
   "summary": "1/1 available, 1 updated, LLM completion ok (sim-model)",
-  "elapsed_seconds": 46.9,
+  "elapsed_seconds": 47.9,
   "causes": [],
   "llm": {
-    "base_url": "http://127.0.0.1:39979/v1",
+    "base_url": "http://127.0.0.1:48947/v1",
     "model": "sim-model",
     "highest_rung_passed": "completion",
-    "kubernetes_ready_at_seconds": 2.0,
-    "first_completion_at_seconds": 46.9,
-    "gap_seconds": 44.9,
+    "kubernetes_ready_at_seconds": 2.1,
+    "first_completion_at_seconds": 47.9,
+    "gap_seconds": 45.9,
     "attempts": 22,
     "completion_sample": "ready"
   }

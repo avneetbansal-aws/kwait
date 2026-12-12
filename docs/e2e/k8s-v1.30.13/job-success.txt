@@ -14,7 +14,7 @@
   "name": "task",
   "namespace": "kw-job-success",
   "summary": "job complete",
-  "elapsed_seconds": 4.2,
+  "elapsed_seconds": 4.1,
   "causes": []
 }
 

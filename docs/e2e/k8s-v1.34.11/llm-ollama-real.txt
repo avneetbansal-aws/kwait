@@ -4,10 +4,10 @@
 
 ## progress and explanations (stderr)
 [0s] deployment/llm: 0/1 available, 1 updated
-No change for 10s. No known cause found. Run kubectl describe on the resource and its pods for more detail.
-[53s] deployment/llm: 1/1 available, 1 updated, LLM models failing (no models listed)
-[56s] deployment/llm: 1/1 available, 1 updated, LLM completion ok (smollm2:135m), checking that it stays ready for 10s
-[63s] deployment/llm: 1/1 available, 1 updated, LLM completion ok (smollm2:135m)
+No change for 17s. No known cause found. Run kubectl describe on the resource and its pods for more detail.
+[165s] deployment/llm: 1/1 available, 1 updated, LLM models failing (no models listed)
+[168s] deployment/llm: 1/1 available, 1 updated, LLM completion ok (smollm2:135m), checking that it stays ready for 10s
+[171s] deployment/llm: 1/1 available, 1 updated, LLM completion ok (smollm2:135m)
 
 ## result (stdout)
 {
@@ -17,16 +17,16 @@ No change for 10s. No known cause found. Run kubectl describe on the resource an
   "name": "llm",
   "namespace": "kw-llm-ollama-real",
   "summary": "1/1 available, 1 updated, LLM completion ok (smollm2:135m)",
-  "elapsed_seconds": 63.8,
+  "elapsed_seconds": 183.3,
   "causes": [],
   "llm": {
-    "base_url": "http://127.0.0.1:56837/v1",
+    "base_url": "http://127.0.0.1:52639/v1",
     "model": "smollm2:135m",
     "highest_rung_passed": "completion",
-    "kubernetes_ready_at_seconds": 53.2,
-    "first_completion_at_seconds": 63.8,
-    "gap_seconds": 10.5,
-    "attempts": 5,
+    "kubernetes_ready_at_seconds": 165.4,
+    "first_completion_at_seconds": 169.4,
+    "gap_seconds": 4.1,
+    "attempts": 3,
     "completion_sample": "I'm ready to help you with your"
   }
 }

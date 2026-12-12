@@ -15,14 +15,14 @@ No change for 10s. Most likely cause: A PersistentVolumeClaim is not bound [1 po
   "name": "web",
   "namespace": "kw-unbound-pvc",
   "summary": "0/1 available, 1 updated",
-  "elapsed_seconds": 45.7,
+  "elapsed_seconds": 45.2,
   "causes": [
     {
       "code": "pvc-unbound",
       "title": "A PersistentVolumeClaim is not bound",
       "evidence": "PersistentVolumeClaim data is Pending (storage class: does-not-exist). 0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
       "pods": [
-        "web-57b7db9bd9-j8rpf"
+        "web-57b7db9bd9-xcq4f"
       ]
     }
   ]
