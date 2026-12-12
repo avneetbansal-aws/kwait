@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from .kube import Kube, KubectlError
+from .sanitize import clean
 from .status import ENDPOINT_KINDS, WORKLOAD_KINDS, condition
 
 # Lower rank prints first. Hard errors rank above symptoms.
@@ -51,6 +52,11 @@ class Cause:
     pods: list = field(default_factory=list)
     weight: int = 1
     rank_override: Optional[int] = None
+
+    def __post_init__(self) -> None:
+        # Evidence quotes cluster text, so control characters are removed before anything is printed or stored.
+        self.title, self.evidence = clean(self.title), clean(self.evidence)
+        self.pods = [clean(p) for p in self.pods]
 
     @property
     def rank(self) -> int:
@@ -174,7 +180,9 @@ def _scheduling_causes(pod: dict, kube: Kube, ns: str) -> list:
                     continue
                 if (pvc.get("status") or {}).get("phase") == "Pending":
                     sc = (pvc.get("spec") or {}).get("storageClassName") or "none set"
-                    cause.evidence = f"PersistentVolumeClaim {claim} is Pending (storage class: {sc}). {cause.evidence}"
+                    cause.evidence = clean(
+                        f"PersistentVolumeClaim {claim} is Pending (storage class: {sc}). {cause.evidence}"
+                    )
                     break
     return causes
 

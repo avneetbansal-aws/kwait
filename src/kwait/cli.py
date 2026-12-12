@@ -11,6 +11,7 @@ from typing import Optional
 from . import __version__
 from .kube import Kube
 from .llm import LlmConfig
+from .sanitize import clean
 from .waiter import EXIT_ERROR, format_causes, wait
 
 EPILOG = """exit codes:
@@ -94,7 +95,7 @@ def main(argv: Optional[list] = None, kube: Optional[Kube] = None) -> int:
     out = sys.stderr if args.json else sys.stdout
 
     def say(text: str) -> None:
-        print(text, file=out, flush=True)
+        print(clean(text), file=out, flush=True)
 
     result = wait(
         kube,
@@ -122,7 +123,7 @@ def main(argv: Optional[list] = None, kube: Optional[Kube] = None) -> int:
                 f"Kubernetes reported ready at {int(result.llm.ready_at)}s. The first real completion came at {int(result.llm.completion_at)}s ({gap:.0f}s later)."
             )
     elif result.outcome == "error":
-        print(f"kwait: {result.summary}", file=sys.stderr)
+        print(clean(f"kwait: {result.summary}"), file=sys.stderr)
     else:
         headline = "Failed" if result.outcome == "failed" else f"Timed out after {int(result.elapsed)}s"
         say(f"{headline}: {result.kind.lower()}/{result.name} ({result.summary})")

@@ -20,6 +20,7 @@ from typing import Optional
 from urllib.parse import urlparse
 
 from .diagnose import Cause
+from .sanitize import clean
 
 PROMPT = "Reply with the single word: ready"
 LOADING_WORDS = re.compile(r"load|warm|not ready|starting|initializ|unavailable|busy", re.I)
@@ -65,14 +66,14 @@ class LlmReport:
             else round(self.completion_at - self.ready_at, 1)
         )
         return {
-            "base_url": self.base_url,
-            "model": self.model,
+            "base_url": clean(self.base_url),
+            "model": clean(self.model),
             "highest_rung_passed": self.reached,
             "kubernetes_ready_at_seconds": None if self.ready_at is None else round(self.ready_at, 1),
             "first_completion_at_seconds": None if self.completion_at is None else round(self.completion_at, 1),
             "gap_seconds": gap,
             "attempts": self.attempts,
-            "completion_sample": self.sample,
+            "completion_sample": clean(self.sample),
         }
 
 
@@ -126,6 +127,10 @@ def _request(method: str, url: str, key: str, body: Optional[dict], timeout: flo
 
 
 def _error_message(text: str) -> str:
+    return clean(_error_text(text))
+
+
+def _error_text(text: str) -> str:
     try:
         data = json.loads(text)
     except ValueError:
@@ -148,7 +153,7 @@ def _net_failure(exc: Exception, timeout: float) -> str:
         return "connection refused"
     if isinstance(reason, ConnectionResetError):
         return "connection reset by the server"
-    return str(reason)[:200]
+    return clean(str(reason))[:200]
 
 
 def probe(cfg: LlmConfig, base: str) -> Rung:
@@ -316,7 +321,9 @@ def probe(cfg: LlmConfig, base: str) -> Rung:
                 f"POST {base}{path} returned no text in choices[0] ({_error_message(text)[:120]})",
             ),
         )
-    return Rung("completion", True, status, "ok", seconds, model=model, sample=" ".join(str(answer).split())[:80])
+    return Rung(
+        "completion", True, status, "ok", seconds, model=model, sample=clean(" ".join(str(answer).split())[:80])
+    )
 
 
 class PortForward:

@@ -10,6 +10,7 @@ from .diagnose import Cause, diagnose, endpoint_problems
 from .kube import Kube, KubectlError
 from .llm import LlmConfig, LlmReport, PortForward, api_base
 from .llm import probe as llm_probe_default
+from .sanitize import clean
 from .status import ENDPOINT_KINDS, FAILED, PROGRESSING, READY, WORKLOAD_KINDS, evaluate
 
 EXIT_READY, EXIT_FAILED, EXIT_TIMEOUT, EXIT_ERROR = 0, 1, 2, 3
@@ -46,7 +47,7 @@ class Result:
             "kind": self.kind,
             "name": self.name,
             "namespace": self.namespace,
-            "summary": self.summary,
+            "summary": clean(self.summary),
             "elapsed_seconds": round(self.elapsed, 1),
             "causes": [c.as_dict() for c in self.causes],
         }
@@ -184,7 +185,7 @@ def _wait(
                 result.causes = last_causes
                 result.elapsed = clock() - start
                 return result
-            result.summary = str(exc)
+            result.summary = clean(exc)
             result.elapsed = elapsed
             return result
         kind = obj.get("kind", "")
@@ -264,10 +265,10 @@ def _wait(
         label = f"{kind.lower()}/{name}"
         key = f"{state}|{summary}"
         if key != last_key:
-            progress(f"[{int(elapsed)}s] {label}: {summary}")
+            progress(clean(f"[{int(elapsed)}s] {label}: {summary}"))
             last_key, last_change = key, clock()
 
-        result.summary, result.elapsed = summary, elapsed
+        result.summary, result.elapsed = clean(summary), elapsed
 
         if state == READY:
             result.outcome, result.exit_code = "ready", EXIT_READY
@@ -296,7 +297,7 @@ def _wait(
                 return result
             if stalled:
                 diagnosed_key = key
-                report(f"No change for {int(idle)}s. " + format_causes(causes))
+                report(clean(f"No change for {int(idle)}s. " + format_causes(causes)))
 
         if clock() - start >= timeout:
             result.outcome, result.exit_code = "timeout", EXIT_TIMEOUT
