@@ -192,6 +192,13 @@ When several causes apply, the most likely one prints first. Errors that stop po
 - A custom resource has `Ready` set to `False`, with its reason and message.
 - With `--endpoints`: the pods are Ready, but a Service that selects them has no ready endpoints.
 
+## Permissions
+
+kwait runs `kubectl get` with the current context. The minimal read-only permissions that work are `get` and `list` on `deployments`, `replicasets`, `pods` and `events` in the namespace that is waited on. Without `events`, an image pull cause is still found. Without `pods`, kwait falls back to "No known cause found".
+
+Optional reads, each skipped when denied, add checks. `get` on `nodes` and on `nodepools.karpenter.sh` serves the scheduling checks. `get` on `persistentvolumeclaims` and on `storageclasses` serves the unbound volume check. With `--endpoints`, `get` on `services` and `endpointslices` is added. To wait for another kind, the identity needs `get` on that kind.
+
+`--llm-service` starts `kubectl port-forward`, which needs `create` on `pods/portforward`. `--llm-url` sends the API key to the address given and refuses plain `http` with a key unless the host is loopback. See `SECURITY.md`.
 ## What it does not do
 
 It does not fix anything. It does not read container logs. It does not use an LLM, so it works offline and gives the same answer for the same cluster state. A Service is matched to a workload by comparing its selector with the pod template labels, so a Service whose selector matches nothing is not reported.
