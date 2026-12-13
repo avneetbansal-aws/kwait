@@ -1,0 +1,32 @@
+name: deploy
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Configure cluster access here (for example aws-actions/configure-aws-credentials
+      # followed by `aws eks update-kubeconfig`). kubectl is preinstalled on ubuntu-latest.
+
+      - name: Apply
+        run: kubectl apply -f deploy.yaml
+
+      # Option 1: the reusable action.
+      - name: Wait for the rollout
+        uses: avneetbansal-aws/kwait@v0.1.4
+        with:
+          resource: deployment/web
+          namespace: shop
+          timeout: "300"
+          fail-fast: "true"
+
+      # Option 2: install it yourself.
+      # - run: pipx install kwait==0.1.4
+      # - run: kwait deployment/web -n shop --timeout 300 --fail-fast
