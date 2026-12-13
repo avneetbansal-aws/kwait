@@ -1,0 +1,62 @@
+# Argo CD PostSync hook. The sync is marked failed when kwait exits non-zero.
+# Replace NAMESPACE. The image needs kwait and kubectl (see the Dockerfile in the repository root).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kwait
+  namespace: NAMESPACE
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: kwait
+  namespace: NAMESPACE
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods", "events"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: kwait
+  namespace: NAMESPACE
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+subjects:
+  - kind: ServiceAccount
+    name: kwait
+    namespace: NAMESPACE
+roleRef:
+  kind: Role
+  name: kwait
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kwait-web
+  namespace: NAMESPACE
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      serviceAccountName: kwait
+      restartPolicy: Never
+      containers:
+        - name: kwait
+          image: ghcr.io/avneetbansal-aws/kwait:0.1.4
+          args: ["deployment/web", "-n", "NAMESPACE", "--timeout", "300", "--fail-fast"]
