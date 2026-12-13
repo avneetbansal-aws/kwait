@@ -2,7 +2,7 @@
 
 All notable changes are listed here. The format follows Keep a Changelog and the project uses Semantic Versioning. Before 1.0, explanation wording and JSON fields may change in a minor version. Exit codes 0 to 3 are the stable interface.
 
-## 0.1.4 - Unreleased
+## 0.1.4 - 2026-12-13
 
 ### Security
 - Control characters (except tab and newline) are removed from cluster text and LLM server text before it is printed and before it is written to the JSON result. This covers admission policy and webhook messages, pod waiting and terminated messages, event messages, condition messages, scheduler messages and LLM error bodies. Before, an escape sequence in an admission policy message or a pod waiting message was printed unchanged in the Evidence line.
