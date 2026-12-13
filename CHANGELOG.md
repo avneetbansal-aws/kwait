@@ -1,84 +1,23 @@
-# Changelog
+# kwait with kubectl, for runners and clusters without Python.
+# Build: docker build -t kwait --build-arg KWAIT_VERSION=0.1.4 .
+FROM python:3.12-slim
 
-All notable changes are listed here. The format follows Keep a Changelog and the project uses Semantic Versioning. Before 1.0, explanation wording and JSON fields may change in a minor version. Exit codes 0 to 3 are the stable interface.
+ARG KWAIT_VERSION=0.1.4
+ARG KUBECTL_VERSION=v1.35.0
 
-## 0.1.4 - Unreleased
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl ca-certificates \
+    && ARCH="$(dpkg --print-architecture)" \
+    && curl -fsSLO "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${ARCH}/kubectl" \
+    && curl -fsSLO "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${ARCH}/kubectl.sha256" \
+    && echo "$(cat kubectl.sha256)  kubectl" | sha256sum --check \
+    && install -m 0755 kubectl /usr/local/bin/kubectl \
+    && rm kubectl kubectl.sha256 \
+    && apt-get purge -y curl && apt-get autoremove -y \
+    && rm -rf /var/lib/apt/lists/*
 
-### Security
-- Control characters (except tab and newline) are removed from cluster text and LLM server text before it is printed and before it is written to the JSON result. This covers admission policy and webhook messages, pod waiting and terminated messages, event messages, condition messages, scheduler messages and LLM error bodies. Before, an escape sequence in an admission policy message or a pod waiting message was printed unchanged in the Evidence line.
-- A plain `http` LLM URL is refused when an API key is set, unless the host is loopback (`127.0.0.0/8`, `::1`, `localhost`). Exit code 3. `--llm-service` is not affected.
-- The API key is replaced in server error text, so a server that repeats the Authorization header in an error body does not put the key into the output or the JSON result.
-- The API key is also replaced when a server returns it JSON-escaped (a key with a quote or backslash), and in connection error text.
-- A redirect to another scheme, host or port is not followed, so the API key does not follow it. Response bodies are read up to 1 MiB.
-- A resource, namespace, context or `--llm-service` value that starts with a dash is refused by kwait itself with exit code 3. Before, only the argument parser stopped most of these, and `--namespace=-A` got through.
+RUN pip install --no-cache-dir "kwait==${KWAIT_VERSION}"
 
-### Added
-- The kubectl context is the first line of output. Without `--context` it is read with `kubectl config current-context`. With `--json`, stdout stays one JSON document: the context is the `context` field and the first line on stderr.
-
-### Release
-- A release workflow builds the sdist and wheel, writes a CycloneDX SBOM and SHA256SUMS, attests build provenance, and publishes the files with a GitHub release when a `v*` tag is pushed.
-### Documentation
-- `SECURITY.md` now states that the LLM check opens network connections and sends the key to the address given, and lists the minimal read-only permissions, the optional extra reads and what `--llm-service` needs. The permissions are also in the README.
-- README "Compared with other tools": added the krew plugin why-blocked, and stated that kwait is the CI gate that waits and explains, with no accuracy claim against the other tools.
-## 0.1.3 - 2026-12-12
-
-### Fixed
-
-- When only tainted nodes are left (for example the EKS Auto Mode system node after other node pools scaled to zero), the scheduler message names only taints and never the pod's node selector, so kwait printed taints. kwait now checks the node selector and required node affinity against node labels with a label selector query, and reports `affinity` first when no node matches. It falls back to the scheduler message when nodes cannot be read or the affinity has no label selector form (`Gt`, `Lt`, `matchFields`). (#1)
-- When the cluster has no nodes at all, the scheduler message is "no nodes available to schedule pods". kwait now reads the Karpenter NodePools, and reports `affinity` first when no NodePool can create a node with the labels the pod requires and taints it tolerates. Well-known labels (zone, instance type, architecture and similar) are left to the scheduler. Found on EKS Auto Mode v1.37 while #1 was rerun.
-- A PersistentVolumeClaim whose storage class does not exist is reported as `pvc-unbound` even when the scheduler message says only that no nodes are available. Found in the same run.
-- A cause printed during the wait could be missing from the final result, because the last look happened between container restarts or was cut short by the deadline. The final result now keeps the most recent explanation printed during the wait when the last look finds none or was cut short. (#2)
-- `first_completion_at_seconds` held the time of the last successful completion, so `gap_seconds` was overstated by the settle period. It is now the first completion of the final ready period. A completion failure after a success, or the resource becoming not ready, starts the count again. (#3)
-- With slow kubectl calls (an exec credential plugin such as `aws eks get-token`), kwait ran far past `--timeout`. Every kubectl call now gets the time left as `--request-timeout`, the kubectl process is stopped at the deadline, and no call starts after `--timeout` plus a grace of 10% (at most 10 seconds). The stall message reports the time without change, measured before the explanation is computed. (#4)
-- README: the unit test code block was broken.
-
-### Security
-
-- `--llm-url` accepted any URL scheme, and Python's `urllib` also opens `file:` and `ftp:` URLs. kwait now refuses every scheme other than `http` and `https` before opening the URL.
-- The GitHub Actions workflows pin every third-party action by commit SHA, set minimal permissions, and do not keep the checkout token. CodeQL, OpenSSF Scorecard and Dependabot are set up for the repository.
-
-### Changed
-
-- Package metadata uses an SPDX licence expression (needs setuptools 77 or newer to build) and lists project URLs and more classifiers.
-- README: a comparison with `kubectl describe`, `kubectl wait`, kube-health, why-pending, why-fail, k8sgpt, HolmesGPT and Popeye.
-
-## 0.1.2 - 2026-12-08
-
-### Fixed
-
-- A pod that crashes and restarts was reported as ready, because without a readiness probe it is Ready for a moment between crashes. kwait now reports ready only after the resource stayed ready with no new container restarts for a settle period. Found on EKS v1.36.5 and kind v1.37.0.
-- On EKS Auto Mode, a taint on the system node pool was ranked above the pod's own node selector or affinity. A constraint the pod sets itself now ranks above taints, unless every node is tainted.
-- A Deployment is ready only when `readyReplicas` also equals the desired replicas.
-- `elapsed_seconds` in the JSON result could be earlier than the time of the first LLM completion. Both now use the same end time.
-
-### Added
-
-- `--settle` (default 10 seconds, at least `minReadySeconds`, 0 turns it off).
-- Cloud capacity cause: Karpenter and EKS Auto Mode `InsufficientCapacityError` events on the pod or its NodeClaim rank first, with instance types and zones.
-- Extended resources such as `nvidia.com/gpu` rank above CPU and memory when no node has them.
-- A hint for a known vLLM problem: a Service named `vllm` without `enableServiceLinks: false` makes vLLM stop at start-up.
-- LLM readiness: `--llm-url` or `--llm-service` make kwait wait for a real completion from an OpenAI-compatible server after the resource is ready, with a three-rung check, causes for each failure and a measured gap. Options `--llm-model`, `--llm-api`, `--llm-timeout` and `--api-key-env`.
-- Seven scenarios for it, six on a simulated server and one on a real Ollama server.
-- Results from an EKS cluster and from a vLLM server on one NVIDIA T4 GPU in the README.
-- Kubernetes 1.36 and 1.37 in the e2e matrix, and three runs for the timing-dependent scenarios.
-
-## 0.1.1 - 2026-12-08
-
-### Added
-
-- Real-cluster scenario runner in `e2e/` and a GitHub Actions workflow that runs it on kind for six Kubernetes versions (1.30 to 1.35).
-- Scenarios for rollouts to a bad image, failing init containers, two faults in one pod, and read-only identities that cannot read events or pods.
-- The `policy-denied` cause for ValidatingAdmissionPolicy denials.
-- Tested-scenarios section in the README with recorded results.
-
-### Fixed
-
-- Exit code 137 with a memory limit is reported as a likely out-of-memory kill. Kubernetes 1.33 sometimes records "Error" instead of "OOMKilled".
-- A create failure that repeated for every pod name (for example Pod Security Admission) is now reported once.
-- The "Error creating:" prefix is removed from create-failure evidence.
-
-## 0.1.0 - 2026-12-07
-
-### Added
-
-- First release: `kwait` waits for Deployments, StatefulSets, DaemonSets, ReplicaSets, Jobs, Pods and any resource with a Ready or Available condition, and explains the most likely cause on a stall, a failure or a timeout.
+RUN useradd --create-home --uid 10001 kwait
+USER kwait
+ENTRYPOINT ["kwait"]
