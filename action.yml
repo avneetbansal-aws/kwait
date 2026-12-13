@@ -1,0 +1,77 @@
+name: kwait
+description: Wait until a Kubernetes resource is ready, and say why when it is not.
+author: Avneet Bansal
+branding:
+  icon: check-circle
+  color: blue
+
+inputs:
+  resource:
+    description: Resource to wait for, for example deployment/web or job/migrate.
+    required: true
+  namespace:
+    description: Namespace of the resource.
+    required: false
+    default: default
+  context:
+    description: kubectl context. The current context is used when empty.
+    required: false
+    default: ""
+  timeout:
+    description: Seconds to wait.
+    required: false
+    default: "300"
+  fail-fast:
+    description: Stop at once when the cause will not clear by itself ("true" or "false").
+    required: false
+    default: "false"
+  endpoints:
+    description: Also require a ready endpoint for every Service that selects the pods ("true" or "false").
+    required: false
+    default: "false"
+  package:
+    description: pip requirement to install. Pin a version for repeatable runs.
+    required: false
+    default: kwait==0.1.4
+
+outputs:
+  result:
+    description: Path to the JSON result file.
+    value: ${{ steps.run.outputs.result }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install kwait
+      shell: bash
+      env:
+        KWAIT_PACKAGE: ${{ inputs.package }}
+      run: |
+        set -euo pipefail
+        command -v kubectl >/dev/null || { echo "kubectl is not on the PATH" >&2; exit 3; }
+        python3 -m pip install --user --quiet "$KWAIT_PACKAGE"
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+    - name: Wait
+      id: run
+      shell: bash
+      env:
+        KWAIT_RESOURCE: ${{ inputs.resource }}
+        KWAIT_NAMESPACE: ${{ inputs.namespace }}
+        KWAIT_CONTEXT: ${{ inputs.context }}
+        KWAIT_TIMEOUT: ${{ inputs.timeout }}
+        KWAIT_FAIL_FAST: ${{ inputs.fail-fast }}
+        KWAIT_ENDPOINTS: ${{ inputs.endpoints }}
+      run: |
+        set -uo pipefail
+        export PATH="$HOME/.local/bin:$PATH"
+        args=("$KWAIT_RESOURCE" -n "$KWAIT_NAMESPACE" --timeout "$KWAIT_TIMEOUT" --json)
+        [ -n "$KWAIT_CONTEXT" ] && args+=(--context "$KWAIT_CONTEXT")
+        [ "$KWAIT_FAIL_FAST" = "true" ] && args+=(--fail-fast)
+        [ "$KWAIT_ENDPOINTS" = "true" ] && args+=(--endpoints)
+        out="${RUNNER_TEMP}/kwait-result.json"
+        kwait "${args[@]}" > "$out"
+        code=$?
+        echo "result=$out" >> "$GITHUB_OUTPUT"
+        cat "$out"
+        exit "$code"
