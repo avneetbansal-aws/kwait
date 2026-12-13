@@ -1,4 +1,4 @@
-"""Render docs/e2e/*/results.json into a Markdown table and put it into README.md between markers."""
+"""Render docs/e2e/*/results.json into a Markdown table and put it into docs/TESTING.md between markers."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def dynamic_rows():
             metrics = row.get("metrics") or {}
             wall = metrics.get("wall_seconds", row["actual"].get("elapsed_seconds"))
             peak = metrics.get("peak_rss_mb")
-            link = f"[{row['title']}](docs/e2e/{res.parent.name}/{row['id']}.txt)"
+            link = f"[{row['title']}](e2e/{res.parent.name}/{row['id']}.txt)"
             rows.append(
                 f"| {link} | {cell_expected(row['expected'])} | {cell_actual(row)} | "
                 f"{'' if wall is None else wall} | {metrics.get('kubectl_calls', '')} | "
@@ -72,7 +72,7 @@ def main():
     ]
     base = runs[0][1]["scenarios"]
     for i, row in enumerate(base):
-        link = f"[{row['title']}](docs/e2e/{runs[len(runs) // 2][0]}/{row['id']}.txt)"
+        link = f"[{row['title']}](e2e/{runs[len(runs) // 2][0]}/{row['id']}.txt)"
         cells = [cell_actual(r[1]["scenarios"][i]) for r in runs]
         lines.append(f"| {link} | {cell_expected(row['expected'])} | " + " | ".join(cells) + " |")
     total = len(base)
@@ -86,10 +86,10 @@ def main():
     block = "\n".join(
         [START, f"Scenarios that matched the expected result: {summary}. kubectl client {kubectl}.", "", *lines, END]
     )
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "docs" / "TESTING.md").read_text(encoding="utf-8")
     head, rest = readme.split(START, 1)
     _, tail = rest.split(END, 1)
-    (ROOT / "README.md").write_text(render_dynamic(head + block + tail), encoding="utf-8")
+    (ROOT / "docs" / "TESTING.md").write_text(render_dynamic(head + block + tail), encoding="utf-8")
     print(summary)
 
 
