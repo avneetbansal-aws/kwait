@@ -21,17 +21,14 @@ It is a small Python program with no dependencies. It calls `kubectl`, so it use
 ## Adopt it in your pipeline
 
 ```
-pipx install kwait
+pip install kwait
 kubectl apply -f deploy.yaml
 kwait deployment/web -n shop --timeout 300 --fail-fast
 ```
 
-Exit code 0 means ready, 1 failed, 2 timed out, 3 could not run. When the wait fails, the output names the most likely cause and the evidence.
+Exit code 0 means ready, 1 failed, 2 timed out, 3 could not run. A failure prints the most likely cause and the evidence.
 
-- Step-by-step rollout, from advisory to a gate: [docs/ADOPTION.md](docs/ADOPTION.md)
-- Minimal read-only RBAC: [examples/rbac.yaml](examples/rbac.yaml)
-- GitHub Actions (`uses: avneetbansal-aws/kwait@v0.1.4`), GitLab CI and an Argo CD post-sync hook: [examples/](examples/)
-- Container image with kubectl for runners without Python: see the `Dockerfile`
+Details, a 2-minute trial and CI examples: [docs/ADOPTION.md](docs/ADOPTION.md).
 
 **Maturity.** Version 0.1.4. The exit codes 0 to 3 are the stable interface. The wording of explanations and the JSON fields may still change before 1.0. The tool is read-only: the tests fail if it ever runs a `kubectl` verb other than `get`.
 
