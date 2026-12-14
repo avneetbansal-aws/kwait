@@ -43,6 +43,7 @@ kubectl delete namespace demo
 ```
 
 ## Other ways to run it
+The GitHub Action, the container image and `kwait.pyz` ship from release 0.2.0. Until it is published, the references below to v0.2.0 do not resolve yet.
 GitHub Action. Pin the ref to a release tag. The action installs the kwait version that ships with that tag, so the tag pins kwait as well. It needs `kubectl` and cluster access from an earlier step.
 ```
 - uses: avneetbansal-aws/kwait@v0.2.0

@@ -15,7 +15,9 @@ A release goes to GitHub first. Publishing outside GitHub (PyPI, a Zenodo record
 
 1. Update `CHANGELOG.md`, `CITATION.cff` and `src/kwait/__init__.py`.
 2. Push the tag `vX.Y.Z`. The release workflow creates and publishes the GitHub release. Do not create releases by hand.
-3. Approve the `pypi` environment deployment once the gates are met, then connect the Zenodo record for the DOI.
+3. Approve the `pypi` environment deployment once the gates are met. Zenodo is connected to the repository and archives each published release with a DOI. Add the new DOI to `CITATION.cff` and the README afterwards.
+
+Version 0.1.4 was uploaded to PyPI once by hand with an API token, from the attested files of its GitHub release, before trusted publishing was set up. PyPI therefore shows no provenance for 0.1.4. Its GitHub release files carry it. Later versions are published by the workflow.
 
 ## Release workflow
 Pushing a tag that starts with `v` starts `.github/workflows/release.yml`. The workflow checks out the tag, builds the sdist and wheel, runs `twine check --strict`, generates a CycloneDX SBOM (`kwait.cdx.json`) and a `SHA256SUMS` file, and records signed build provenance for the sdist, wheel and SBOM. It then creates the GitHub release as a draft with the notes taken from the matching `CHANGELOG.md` section, uploads all files, and publishes the draft last. Build, attestation and release run as separate jobs so that only the last job can write to the release.
@@ -32,7 +34,7 @@ The trusted publisher is registered on the pypi.org project `kwait`: GitHub, own
 Download a file from the release page and check its provenance with the GitHub CLI:
 
 ```
-gh attestation verify kwait-0.1.3-py3-none-any.whl --repo avneetbansal-aws/kwait
+gh attestation verify kwait-0.1.4-py3-none-any.whl --repo avneetbansal-aws/kwait
 ```
 
 The command confirms that the file was built by the release workflow of this repository from the tagged commit. To check file integrity only, run `sha256sum --check SHA256SUMS` in the folder with the downloaded files. The same `gh attestation verify` command works for the sdist and for `kwait.cdx.json`.

@@ -26,9 +26,9 @@ kubectl apply -f deploy.yaml
 kwait deployment/web -n shop --timeout 300 --fail-fast
 ```
 
-Exit code 0 means ready, 1 failed, 2 timed out, 3 could not run. A failure prints the most likely cause and the evidence. When `GITHUB_STEP_SUMMARY` is set (GitHub Actions), the outcome, cause and evidence are also appended to the job summary.
+Exit code 0 means ready, 1 failed, 2 timed out, 3 could not run. A failure prints the most likely cause and the evidence. From 0.2.0, when `GITHUB_STEP_SUMMARY` is set (GitHub Actions), the outcome, cause and evidence are also appended to the job summary.
 
-Also available as a GitHub Action (avneetbansal-aws/kwait@v0.2.0), a container image (ghcr.io/avneetbansal-aws/kwait) and a single file (kwait.pyz, attached to each release with a checksum and build provenance). Details and a 2-minute trial: [docs/ADOPTION.md](docs/ADOPTION.md).
+From 0.2.0, also available as a GitHub Action (avneetbansal-aws/kwait@v0.2.0), a container image (ghcr.io/avneetbansal-aws/kwait) and a single file (kwait.pyz, attached to each release with a checksum and build provenance). Details and a 2-minute trial: [docs/ADOPTION.md](docs/ADOPTION.md).
 
 **Maturity.** Version 0.1.4. The exit codes 0 to 3 are the stable interface. The wording of explanations and the JSON fields may still change before 1.0. The tool is read-only: the tests fail if it ever runs a `kubectl` verb other than `get`.
 
@@ -46,10 +46,10 @@ To repeat the runs on a disposable cluster, see the end of [docs/TESTING.md](doc
 ## Install
 
 ```
-pip install .
+pip install kwait
 ```
 
-Python 3.10 or newer and `kubectl` on the PATH are required. The package is not on PyPI yet. Release files carry signed build provenance and an SBOM, and [RELEASING.md](RELEASING.md#verifying-a-download) describes how to verify a download.
+kwait is on [PyPI](https://pypi.org/project/kwait/). Python 3.10 or newer and `kubectl` on the PATH are required. To install from a clone of this repository instead, run `pip install .`. The files on each [GitHub release](https://github.com/avneetbansal-aws/kwait/releases) carry signed build provenance and an SBOM, and [RELEASING.md](RELEASING.md#verifying-a-download) describes how to verify a download.
 
 ## Use
 
@@ -101,7 +101,7 @@ What was tested on a GPU: vLLM v0.35.0 (image `vllm/vllm-openai:v0.35.0`) servin
 | Readiness probe on `/health` | 204.8 s | 212.4 s | 7.6 s | 2 |
 | No readiness probe | 0 s | 99.5 s | 99.5 s | 24 |
 
-With the `/health` probe, vLLM v0.35.0 answered `/health` only after "Application startup complete" (engine start-up took 47.8 s, including 19 s of compilation), so Pod Ready was an honest signal in this version. Most of the 7.6 s gap was the local tunnel: the first attempt failed with connection refused while `kubectl port-forward` was opening. Without a readiness probe, Kubernetes reported the Deployment available at once, and the 23 attempts before the first completion failed with connection refused or connection reset until the server was up. That is the gap this check is for. The 0 s value needs care, because the Deployment had just been changed with the Recreate strategy. kwait 0.1.2 also checks `readyReplicas`, and it already required `observedGeneration` to reach `generation` and the updated and available counts to equal the desired replicas. This was one run per set-up on one model and one GPU type. The numbers are the values reported from that run, and the recorded files will be added under `docs/e2e/` when they are copied over. Issue [#3](https://github.com/avneetbansal-aws/kwait/issues/3) made `first_completion_at_seconds` the time of the last successful completion. That only differs from the first when kwait makes more completions after the first success. In both runs above, the attempt count is the number of failed attempts plus one (1 and 23 failures), so the reported time is the first completion. The raw output has not been checked yet.
+With the `/health` probe, vLLM v0.35.0 answered `/health` only after "Application startup complete" (engine start-up took 47.8 s, including 19 s of compilation), so Pod Ready was an honest signal in this version. Most of the 7.6 s gap was the local tunnel: the first attempt failed with connection refused while `kubectl port-forward` was opening. Without a readiness probe, Kubernetes reported the Deployment available at once, and the 23 attempts before the first completion failed with connection refused or connection reset until the server was up. That is the gap this check is for. The 0 s value needs care, because the Deployment had just been changed with the Recreate strategy. kwait 0.1.2 also checks `readyReplicas`, and it already required `observedGeneration` to reach `generation` and the updated and available counts to equal the desired replicas. This was one run per set-up on one model and one GPU type. The numbers are the values reported from that run. Its recorded files are not in this repository. Issue [#3](https://github.com/avneetbansal-aws/kwait/issues/3) made `first_completion_at_seconds` the time of the last successful completion. That only differs from the first when kwait makes more completions after the first success. In both runs above, the attempt count is the number of failed attempts plus one (1 and 23 failures), so the reported time is the first completion. The raw output has not been checked yet.
 
 Known problem with vLLM on Kubernetes: a Service named `vllm` makes Kubernetes inject the variable `VLLM_PORT=tcp://IP:PORT` into pods in the namespace. vLLM reads it as its own port setting and stops at start-up. Set `enableServiceLinks: false` in the pod spec, or give the Service another name. When a vLLM container keeps crashing and a Service named `vllm` exists without that setting, kwait names this as the likely cause. Use the Recreate strategy for a Deployment that holds the only GPU, because with RollingUpdate the new pod stays Pending while the old pod holds the GPU.
 ## Exit codes
