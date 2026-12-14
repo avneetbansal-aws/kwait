@@ -2,16 +2,20 @@
 
 All notable changes are listed here. The format follows Keep a Changelog and the project uses Semantic Versioning. Before 1.0, explanation wording and JSON fields may change in a minor version. Exit codes 0 to 3 are the stable interface.
 
-## 0.2.0 - unreleased
+## 0.2.0 - 2026-12-14
 ### Changed
 - The image pull Evidence line names the container, the image and a short reason (not found, unauthorized, manifest unknown, pull rate limit, invalid image name, registry unreachable). The full kubelet text is kept in a new `detail` field of the cause in the JSON result.
 ### Added
+- The release builds `kwait.pyz` (a single file that runs with Python 3.10 or later) and publishes the container image `ghcr.io/avneetbansal-aws/kwait:<version>` to GHCR. Both are attested, and `kwait.pyz` is listed in `SHA256SUMS`.
+- The release publishes to PyPI with trusted publishing (environment `pypi`) right after the attestation, with no TestPyPI step. An install-check job then installs `kwait==<version>` from PyPI on Python 3.10 and 3.13 and runs `kwait --version` and `kwait --help`.
+- The GitHub Action installs kwait into a virtual environment from its own ref, no longer writes to `GITHUB_PATH`, and prints the cause when its step fails. The container image is rebuilt from source.
+- `CODEOWNERS`, a pull request template and bug and feature issue templates.
 - The release builds `wait-explain-<version>-unix.tar.gz` for krew from the attested `kwait.pyz` (launcher, zipapp and LICENSE), adds it to `SHA256SUMS` and the provenance subjects, and installs it with krew on Linux and macOS before the release is created. Linux and macOS only, because krew accepts only `.exe` entry points on Windows.
 - When `GITHUB_STEP_SUMMARY` is set, kwait appends the outcome, the cause and the evidence to that file as short Markdown. The text is cleaned of control characters and the API key is never written.
 - The API key is also redacted in URL-encoded form. A key shorter than 8 characters is redacted only as a whole token.
 - A test shows that `--llm-service` with `--api-key-env` is not refused.
 - `.gitleaks.toml` allows the made-up test key in `tests/test_llm_key.py`. `gitleaks git --log-opts=--all` reports no findings.
-- `--preflight` checks whether the pods of a workload can be placed, from the extended resources they request (for example `nvidia.com/gpu`), the nodes, the Karpenter NodePools and the scheduler and Karpenter events. It runs only `kubectl get`, does not wait, and exits 0 or 1 with the cause. The rule for a NodePool that can create a node, and its limits, are in the README.
+- `--preflight` checks whether the pods of a workload can be placed, from the extended resources they request (for example `nvidia.com/gpu`), the nodes, the Karpenter NodePools and the scheduler and Karpenter events. It runs only `kubectl get`, does not wait, and exits 0 or 1 with the cause. The rule for a NodePool that can create a node, and its limits, are in the README. On an EKS Auto Mode cluster with no nodes, three runs of `--fail-fast --timeout 60` took 15.1, 14.6 and 14.8 seconds (exit 1), against 65.2 to 67.1 seconds and exit 2 before the preflight fix, and three runs of `--preflight` took 9.0, 8.3 and 8.1 seconds (`docs/TESTING.md`).
 - `--preflight` and `--fail-fast` read the EKS Auto Mode label `eks.amazonaws.com/instance-category` and `instance-family` as well as the `karpenter.k8s.aws/` ones. A NodePool that allows only categories without the accelerator (for example `c, m, r` for `nvidia.com/gpu`) is refused on that evidence, which now names the categories. The table is in `src/kwait/preflight.py` and applies to AWS Karpenter providers only.
 - `--fail-fast` runs the placement check for any unschedulable pod that requests an extended resource, so it also stops on a cluster with no nodes, where the scheduler says `no nodes available`.
 - `--preflight` reads the pods of every namespace only when a node has the resource, which saves one `kubectl get` in the common case.
