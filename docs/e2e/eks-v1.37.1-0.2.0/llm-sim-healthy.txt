@@ -1,0 +1,34 @@
+# Simulated LLM server that completes at once
+# expected: exit 0, first cause None
+# actual:   exit 0, first cause None
+
+## progress and explanations (stderr)
+Context: arn:aws:eks:us-east-2:<account>:cluster/kwait-eks-020
+[0s] deployment/llm: 0/1 available, 1 updated
+[5s] deployment/llm: 1/1 available, 1 updated, LLM connect failing (connection refused)
+[17s] deployment/llm: 1/1 available, 1 updated, LLM completion ok (sim-model)
+
+## result (stdout)
+{
+  "outcome": "ready",
+  "exit_code": 0,
+  "kind": "Deployment",
+  "name": "llm",
+  "namespace": "kw-llm-sim-healthy",
+  "context": "arn:aws:eks:us-east-2:<account>:cluster/kwait-eks-020",
+  "summary": "1/1 available, 1 updated, LLM completion ok (sim-model)",
+  "elapsed_seconds": 25.1,
+  "causes": [],
+  "llm": {
+    "base_url": "http://127.0.0.1:64003/v1",
+    "model": "sim-model",
+    "highest_rung_passed": "completion",
+    "kubernetes_ready_at_seconds": 5.8,
+    "first_completion_at_seconds": 25.1,
+    "gap_seconds": 19.3,
+    "attempts": 2,
+    "completion_sample": "ready"
+  }
+}
+
+

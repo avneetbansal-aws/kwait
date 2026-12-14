@@ -1,0 +1,33 @@
+# ResourceQuota allows 1 pod, Deployment wants 3
+# expected: exit 2, first cause quota-exceeded
+# actual:   exit 2, first cause quota-exceeded
+
+## progress and explanations (stderr)
+Context: arn:aws:eks:us-east-2:<account>:cluster/kwait-eks-020
+[0s] deployment/web: 0/3 available, 1 updated
+No change for 14s. Most likely cause: A ResourceQuota blocks creating pods
+  Evidence: pods "web-54cb9f4f5f-5jg5f" is forbidden: exceeded quota: tiny, requested: pods=1, used: pods=1, limited: pods=1
+[38s] deployment/web: 1/3 available, 1 updated
+No change for 11s. No known cause found. Run kubectl describe on the resource and its pods for more detail.
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-quota",
+  "context": "arn:aws:eks:us-east-2:<account>:cluster/kwait-eks-020",
+  "summary": "1/3 available, 1 updated",
+  "elapsed_seconds": 67.2,
+  "causes": [
+    {
+      "code": "quota-exceeded",
+      "title": "A ResourceQuota blocks creating pods",
+      "evidence": "pods \"web-54cb9f4f5f-5jg5f\" is forbidden: exceeded quota: tiny, requested: pods=1, used: pods=1, limited: pods=1",
+      "pods": []
+    }
+  ]
+}
+
+

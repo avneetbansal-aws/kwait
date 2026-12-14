@@ -1,0 +1,26 @@
+# Healthy Deployment behind a Service, with --endpoints
+# expected: exit 0, first cause None
+# actual:   exit 0, first cause None
+
+## progress and explanations (stderr)
+Context: arn:aws:eks:us-east-2:<account>:cluster/kwait-eks-020
+[0s] deployment/web: 0/2 available, 2 updated
+No change for 11s. Most likely cause: Every node that fits is tainted and the pod does not tolerate the taint [2 pods]
+  Evidence: 0/1 nodes are available: 1 node(s) had untolerated taint(s)
+[37s] deployment/web: 2/2 available, 2 updated, checking that it stays ready for 10s
+[56s] deployment/web: 2/2 available, 2 updated
+
+## result (stdout)
+{
+  "outcome": "ready",
+  "exit_code": 0,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-endpoints-present",
+  "context": "arn:aws:eks:us-east-2:<account>:cluster/kwait-eks-020",
+  "summary": "2/2 available, 2 updated",
+  "elapsed_seconds": 73.1,
+  "causes": []
+}
+
+

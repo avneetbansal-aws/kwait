@@ -1,0 +1,44 @@
+# Two containers: one cannot pull its image, the other crashes
+# expected: exit 2, first cause image-pull
+# actual:   exit 2, first cause image-pull
+
+## progress and explanations (stderr)
+Context: arn:aws:eks:us-east-2:<account>:cluster/kwait-eks-020
+[0s] deployment/web: 0/1 available, 1 updated
+No change for 12s. Most likely cause: The container image cannot be pulled [1 pod]
+  Evidence: container "sidecar" image "nginx:does-not-exist": not found
+Also possible (2): The container keeps crashing [1 pod]
+  Evidence: container "app" last exit: Error (exit code 1), restarts 2
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-two-faults",
+  "context": "arn:aws:eks:us-east-2:<account>:cluster/kwait-eks-020",
+  "summary": "0/1 available, 1 updated",
+  "elapsed_seconds": 99.1,
+  "causes": [
+    {
+      "code": "image-pull",
+      "title": "The container image cannot be pulled",
+      "evidence": "container \"sidecar\" image \"nginx:does-not-exist\": not found",
+      "pods": [
+        "web-86c6bbdb5b-nblvf"
+      ],
+      "detail": "rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist\": failed to resolve image: docker.io/library/nginx:does-not-exist: not found"
+    },
+    {
+      "code": "crash-loop",
+      "title": "The container keeps crashing",
+      "evidence": "container \"app\" last exit: Error (exit code 1), restarts 2",
+      "pods": [
+        "web-86c6bbdb5b-nblvf"
+      ]
+    }
+  ]
+}
+
+

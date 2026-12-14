@@ -1,0 +1,22 @@
+# Job that exits 0
+# expected: exit 0, first cause None
+# actual:   exit 0, first cause None
+
+## progress and explanations (stderr)
+Context: arn:aws:eks:us-east-2:<account>:cluster/kwait-eks-020
+[0s] job/task: job complete
+
+## result (stdout)
+{
+  "outcome": "ready",
+  "exit_code": 0,
+  "kind": "Job",
+  "name": "task",
+  "namespace": "kw-job-success",
+  "context": "arn:aws:eks:us-east-2:<account>:cluster/kwait-eks-020",
+  "summary": "job complete",
+  "elapsed_seconds": 4.1,
+  "causes": []
+}
+
+

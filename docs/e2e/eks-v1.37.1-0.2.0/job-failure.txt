@@ -1,0 +1,29 @@
+# Job that exits 1 with backoffLimit 0
+# expected: exit 1, first cause job-failed
+# actual:   exit 1, first cause job-failed
+
+## progress and explanations (stderr)
+Context: arn:aws:eks:us-east-2:<account>:cluster/kwait-eks-020
+[0s] job/task: job failed
+
+## result (stdout)
+{
+  "outcome": "failed",
+  "exit_code": 1,
+  "kind": "Job",
+  "name": "task",
+  "namespace": "kw-job-failure",
+  "context": "arn:aws:eks:us-east-2:<account>:cluster/kwait-eks-020",
+  "summary": "job failed",
+  "elapsed_seconds": 0.0,
+  "causes": [
+    {
+      "code": "job-failed",
+      "title": "The job failed (BackoffLimitExceeded)",
+      "evidence": "Job has reached the specified backoff limit",
+      "pods": []
+    }
+  ]
+}
+
+

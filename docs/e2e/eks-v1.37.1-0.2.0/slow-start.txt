@@ -1,0 +1,24 @@
+# Readiness probe passes after an 8 second delay
+# expected: exit 0, first cause None
+# actual:   exit 0, first cause None
+
+## progress and explanations (stderr)
+Context: arn:aws:eks:us-east-2:<account>:cluster/kwait-eks-020
+[0s] deployment/web: 0/2 available, 2 updated
+[9s] deployment/web: 2/2 available, 2 updated, checking that it stays ready for 10s
+[23s] deployment/web: 2/2 available, 2 updated
+
+## result (stdout)
+{
+  "outcome": "ready",
+  "exit_code": 0,
+  "kind": "Deployment",
+  "name": "web",
+  "namespace": "kw-slow-start",
+  "context": "arn:aws:eks:us-east-2:<account>:cluster/kwait-eks-020",
+  "summary": "2/2 available, 2 updated",
+  "elapsed_seconds": 26.1,
+  "causes": []
+}
+
+

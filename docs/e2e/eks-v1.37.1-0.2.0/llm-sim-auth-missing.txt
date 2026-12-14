@@ -1,0 +1,40 @@
+# Server needs an API key and none is given, with --fail-fast
+# expected: exit 1, first cause llm-auth
+# actual:   exit 1, first cause llm-auth
+
+## progress and explanations (stderr)
+Context: arn:aws:eks:us-east-2:<account>:cluster/kwait-eks-020
+[0s] deployment/llm: 1/1 available, 1 updated, LLM connect failing (connection refused)
+[13s] deployment/llm: 1/1 available, 1 updated, LLM models failing (Invalid API key)
+
+## result (stdout)
+{
+  "outcome": "failed",
+  "exit_code": 1,
+  "kind": "Deployment",
+  "name": "llm",
+  "namespace": "kw-llm-sim-auth-missing",
+  "context": "arn:aws:eks:us-east-2:<account>:cluster/kwait-eks-020",
+  "summary": "1/1 available, 1 updated, LLM models failing (Invalid API key)",
+  "elapsed_seconds": 13.6,
+  "causes": [
+    {
+      "code": "llm-auth",
+      "title": "The LLM endpoint rejected the API key",
+      "evidence": "GET http://127.0.0.1:53746/v1/models returned HTTP 401: Invalid API key. Set --api-key-env to the name of the variable that holds the key.",
+      "pods": []
+    }
+  ],
+  "llm": {
+    "base_url": "http://127.0.0.1:53746/v1",
+    "model": "",
+    "highest_rung_passed": "connect",
+    "kubernetes_ready_at_seconds": 0.0,
+    "first_completion_at_seconds": null,
+    "gap_seconds": null,
+    "attempts": 2,
+    "completion_sample": ""
+  }
+}
+
+

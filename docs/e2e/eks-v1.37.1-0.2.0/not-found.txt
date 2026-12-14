@@ -1,0 +1,21 @@
+# Resource does not exist
+# expected: exit 3, first cause None
+# actual:   exit 3, first cause None
+
+## progress and explanations (stderr)
+Context: arn:aws:eks:us-east-2:<account>:cluster/kwait-eks-020
+
+## result (stdout)
+{
+  "outcome": "error",
+  "exit_code": 3,
+  "kind": "",
+  "name": "",
+  "namespace": "kw-not-found",
+  "context": "arn:aws:eks:us-east-2:<account>:cluster/kwait-eks-020",
+  "summary": "Error from server (NotFound): namespaces \"kw-not-found\" not found",
+  "elapsed_seconds": 0.0,
+  "causes": []
+}
+
+
