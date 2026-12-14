@@ -2,6 +2,15 @@
 
 All notable changes are listed here. The format follows Keep a Changelog and the project uses Semantic Versioning. Before 1.0, explanation wording and JSON fields may change in a minor version. Exit codes 0 to 3 are the stable interface.
 
+## 0.2.0 - unreleased
+### Changed
+- The image pull Evidence line names the container, the image and a short reason (not found, unauthorized, manifest unknown, pull rate limit, invalid image name, registry unreachable). The full kubelet text is kept in a new `detail` field of the cause in the JSON result.
+### Added
+- When `GITHUB_STEP_SUMMARY` is set, kwait appends the outcome, the cause and the evidence to that file as short Markdown. The text is cleaned of control characters and the API key is never written.
+- The API key is also redacted in URL-encoded form. A key shorter than 8 characters is redacted only as a whole token.
+- A test shows that `--llm-service` with `--api-key-env` is not refused.
+- `.gitleaks.toml` allows the made-up test key in `tests/test_llm_key.py`. `gitleaks git --log-opts=--all` reports no findings.
+
 ## 0.1.4 - 2026-12-13
 
 ### Security

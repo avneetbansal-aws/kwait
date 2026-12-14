@@ -1,0 +1,11 @@
+title = "kwait gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Made-up API key constant used with the fake LLM server in tests/test_llm_key.py (commit f7aca2a). It is not a credential."
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^tests/test_llm_key\.py$''']
+regexes = ['''sk-test-0123456789abcdef''']

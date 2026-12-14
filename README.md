@@ -8,10 +8,10 @@
 $ kwait deployment/web -n demo --timeout 4 --stall 2
 [0s] deployment/web: 0/3 available, 3 updated
 No change for 2s. Most likely cause: The container image cannot be pulled [1 pod]
-  Evidence: container "app" image "web:nope": Back-off pulling image "web:nope"
+  Evidence: container "app" image "web:nope": pull failed, kubelet is backing off
 Timed out after 4s: deployment/web (0/3 available, 3 updated)
 Most likely cause: The container image cannot be pulled [1 pod]
-  Evidence: container "app" image "web:nope": Back-off pulling image "web:nope"
+  Evidence: container "app" image "web:nope": pull failed, kubelet is backing off
 ```
 
 This sample comes from a test fixture, not a live cluster (see "How it was tested").
@@ -26,7 +26,7 @@ kubectl apply -f deploy.yaml
 kwait deployment/web -n shop --timeout 300 --fail-fast
 ```
 
-Exit code 0 means ready, 1 failed, 2 timed out, 3 could not run. A failure prints the most likely cause and the evidence.
+Exit code 0 means ready, 1 failed, 2 timed out, 3 could not run. A failure prints the most likely cause and the evidence. When `GITHUB_STEP_SUMMARY` is set (GitHub Actions), the outcome, cause and evidence are also appended to the job summary.
 
 Details, a 2-minute trial and CI examples: [docs/ADOPTION.md](docs/ADOPTION.md).
 

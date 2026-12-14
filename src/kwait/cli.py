@@ -12,6 +12,7 @@ from . import __version__
 from .kube import Kube
 from .llm import LlmConfig, sends_key_in_clear
 from .sanitize import clean
+from .summary import append as write_summary
 from .waiter import EXIT_ERROR, format_causes, wait
 
 EPILOG = """exit codes:
@@ -142,6 +143,7 @@ def main(argv: Optional[list] = None, kube: Optional[Kube] = None) -> int:
     )
 
     result.context = context
+    write_summary(result, llm.api_key if llm else "")
     if args.json:
         print(json.dumps(result.as_dict(), indent=2))
     elif result.outcome == "ready":

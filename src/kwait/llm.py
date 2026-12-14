@@ -18,7 +18,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from typing import Optional
-from urllib.parse import urlparse
+from urllib.parse import quote, quote_plus, urlparse
 
 from .diagnose import Cause
 from .sanitize import clean
@@ -142,13 +142,29 @@ def _request(method: str, url: str, key: str, body: Optional[dict], timeout: flo
         return exc.code, _redact(exc.read(MAX_BODY).decode("utf-8", "replace"), key)
 
 
+MIN_SUBSTRING_KEY = 8
+
+
+def _forms(key: str) -> list:
+    """The key as sent, JSON-escaped and URL-encoded (percent and plus forms), longest first."""
+    forms = {key, json.dumps(key)[1:-1], quote(key, safe=""), quote_plus(key)}
+    return sorted(forms, key=len, reverse=True)
+
+
 def _redact(text: str, key: str) -> str:
-    """A server may echo the request or the Authorization header in an error body. The key never leaves here."""
+    """A server may echo the request or the Authorization header in an error body. The key never leaves here.
+
+    Matching is exact. A key shorter than MIN_SUBSTRING_KEY characters is replaced only where it stands alone as a
+    whole token, so that it is not cut out of ordinary words.
+    """
     if not key:
         return text
-    # A JSON body escapes quotes and backslashes, so the escaped form is replaced as well.
-    escaped = json.dumps(key)[1:-1]
-    return text.replace(key, "[redacted]").replace(escaped, "[redacted]")
+    for form in _forms(key):
+        if len(key) >= MIN_SUBSTRING_KEY:
+            text = text.replace(form, "[redacted]")
+        else:
+            text = re.sub(rf"(?<!\w){re.escape(form)}(?!\w)", "[redacted]", text)
+    return text
 
 
 def _error_message(text: str, key: str = "") -> str:

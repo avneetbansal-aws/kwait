@@ -52,11 +52,13 @@ class Cause:
     pods: list = field(default_factory=list)
     weight: int = 1
     rank_override: Optional[int] = None
+    detail: str = ""  # full source text when evidence is a shortened form of it
 
     def __post_init__(self) -> None:
         # Evidence quotes cluster text, so control characters are removed before anything is printed or stored.
         self.title, self.evidence = clean(self.title), clean(self.evidence)
         self.pods = [clean(p) for p in self.pods]
+        self.detail = clean(self.detail)
 
     @property
     def rank(self) -> int:
@@ -65,7 +67,10 @@ class Cause:
         return RANK.get(self.code, 70)
 
     def as_dict(self) -> dict:
-        return {"code": self.code, "title": self.title, "evidence": self.evidence, "pods": self.pods}
+        data = {"code": self.code, "title": self.title, "evidence": self.evidence, "pods": self.pods}
+        if self.detail:
+            data["detail"] = self.detail
+        return data
 
 
 def _selector(obj: dict) -> str:
@@ -480,6 +485,32 @@ def _probe_text(container: dict) -> str:
     return ""
 
 
+# First match wins. "manifest unknown" is checked before "not found" because Docker prints both.
+_PULL_REASONS = (
+    ("pull rate limit", re.compile(r"toomanyrequests|rate limit|too many requests", re.I)),
+    ("manifest unknown", re.compile(r"manifest unknown", re.I)),
+    ("unauthorized", re.compile(r"unauthorized|denied|authorization failed|\b40[13]\b|authentication required", re.I)),
+    ("not found", re.compile(r"not found|notfound|does not exist|\b404\b", re.I)),
+    ("invalid image name", re.compile(r"invalid reference format|invalid image name", re.I)),
+    (
+        "registry unreachable",
+        re.compile(r"no such host|i/o timeout|connection refused|tls:|x509|deadline exceeded|timeout", re.I),
+    ),
+)
+
+
+def _pull_reason(reason: str, message: str) -> str:
+    """A short reason for a failed image pull. The full kubelet text goes to the JSON result as detail."""
+    if reason == "InvalidImageName":
+        return "invalid image name"
+    for label, pattern in _PULL_REASONS:
+        if pattern.search(message):
+            return label
+    if reason == "ImagePullBackOff":
+        return "pull failed, kubelet is backing off"
+    return "pull failed"
+
+
 def _container_causes(pod: dict, events: list) -> list:
     name = _name(pod)
     status = section(pod, "status")
@@ -493,12 +524,14 @@ def _container_causes(pod: dict, events: list) -> list:
         reason = waiting.get("reason", "")
         last = section(cs, "lastState").get("terminated") or {}
         if reason in ("ErrImagePull", "ImagePullBackOff", "InvalidImageName"):
+            message = waiting.get("message", reason)
             causes.append(
                 Cause(
                     "image-pull",
                     "The container image cannot be pulled",
-                    _clip(f'container "{cname}" image "{cs.get("image", "")}": {waiting.get("message", reason)}'),
+                    _clip(f'container "{cname}" image "{cs.get("image", "")}": {_pull_reason(reason, message)}'),
                     [name],
+                    detail=_clip(message, 1000),
                 )
             )
         elif reason in ("CreateContainerConfigError", "CreateContainerError", "RunContainerError"):
