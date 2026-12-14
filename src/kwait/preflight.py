@@ -20,25 +20,31 @@ from .waiter import EXIT_ERROR, EXIT_FAILED, EXIT_READY, Result
 PLAIN_RESOURCES = {"cpu", "memory", "ephemeral-storage", "storage", "pods"}
 PREFLIGHT_KINDS = WORKLOAD_KINDS | {"Pod", "Job"}
 
-# Instance categories that carry the accelerator behind a resource name, on AWS.
-GPU_CATEGORIES = {
-    "nvidia.com/gpu": {"g", "p"},
-    "aws.amazon.com/neuron": {"inf", "trn"},
-    "aws.amazon.com/neuroncore": {"inf", "trn"},
+# Which instance categories and families carry the accelerator behind a resource name, on AWS Karpenter providers
+# only (Karpenter on AWS and EKS Auto Mode). Another provider, or a cloud that reuses these labels with other
+# meanings, needs its own table. Each row: (name used in evidence, categories, family pattern).
+# Sources: the EC2 accelerated computing instance list, https://docs.aws.amazon.com/ec2/latest/instancetypes/ac.html
+# and the Karpenter well-known labels, https://karpenter.sh/docs/concepts/scheduling/ (instance-category is the letters
+# before the generation number).
+#   g, gr, p   NVIDIA GPUs (G4dn, G5, G6, G6e, Gr6, P4d, P5, P6 ...)
+#   inf, trn   AWS Inferentia and Trainium (Inf1, Inf2, Trn1, Trn2 ...), exposed as aws.amazon.com/neuron(core)
+#   dl         Habana Gaudi (DL1), exposed as habana.ai/gaudi
+# Categories that are not listed (c, m, r, t, i, d, x, z, a, u, hpc, mac, f, vt ...) have no instance type with these
+# accelerators.
+ACCELERATORS = {
+    "nvidia.com/gpu": ("GPU", {"g", "gr", "p"}, re.compile(r"^(?:g|gr|p)\d")),
+    "aws.amazon.com/neuron": ("Neuron", {"inf", "trn"}, re.compile(r"^(?:inf|trn)\d")),
+    "aws.amazon.com/neuroncore": ("Neuron", {"inf", "trn"}, re.compile(r"^(?:inf|trn)\d")),
+    "habana.ai/gaudi": ("Gaudi", {"dl"}, re.compile(r"^dl\d")),
 }
-GPU_FAMILY = {
-    "nvidia.com/gpu": re.compile(r"^(?:g|gr|p)\d"),
-    "aws.amazon.com/neuron": re.compile(r"^(?:inf|trn)\d"),
-    "aws.amazon.com/neuroncore": re.compile(r"^(?:inf|trn)\d"),
-}
-CATEGORY_KEY = "karpenter.k8s.aws/instance-category"
-FAMILY_KEY = "karpenter.k8s.aws/instance-family"
+# EKS Auto Mode names its labels eks.amazonaws.com/..., Karpenter on AWS uses karpenter.k8s.aws/...
+LABEL_PREFIXES = ("eks.amazonaws.com/", "karpenter.k8s.aws/")
+CATEGORY_KEYS = tuple(p + "instance-category" for p in LABEL_PREFIXES)
+FAMILY_KEYS = tuple(p + "instance-family" for p in LABEL_PREFIXES)
 TYPE_KEYS = ("node.kubernetes.io/instance-type", "karpenter.k8s.aws/instance-type")
-GPU_ATTRIBUTE_KEYS = (
-    "karpenter.k8s.aws/instance-gpu-count",
-    "karpenter.k8s.aws/instance-gpu-name",
-    "karpenter.k8s.aws/instance-gpu-manufacturer",
-    "karpenter.k8s.aws/instance-gpu-memory",
+GPU_COUNT_KEYS = tuple(p + "instance-gpu-count" for p in LABEL_PREFIXES)
+GPU_ATTRIBUTE_KEYS = tuple(
+    p + "instance-gpu-" + attr for p in LABEL_PREFIXES for attr in ("count", "name", "manufacturer", "memory")
 )
 NO_INSTANCE_TYPE = re.compile(r"no instance type", re.I)
 NO_KARPENTER = ("doesn't have a resource type", "could not find the requested resource", "no matches for kind")
@@ -58,6 +64,7 @@ class _Pool:
     answer: str  # yes, no, unknown
     text: str
     categories: str = ""
+    verb: str = "cannot be used:"  # follows "NodePool NAME" when the pool is refused
 
 
 def _quantity(value) -> int:
@@ -116,8 +123,13 @@ def _req_values(req: dict) -> list:
     return [str(v) for v in req.get("values") or []]
 
 
+def _first(reqs: dict, keys: tuple) -> dict:
+    """The requirement under the first of these label keys that the NodePool sets."""
+    return next((reqs[k] for k in keys if k in reqs), {})
+
+
 def _category_text(reqs: dict) -> str:
-    req = reqs.get(CATEGORY_KEY)
+    req = _first(reqs, CATEGORY_KEYS)
     if not req:
         return "no instance category requirement"
     op = req.get("operator")
@@ -144,11 +156,11 @@ def _pool_answer(pool: dict, pod: dict, resource: str, qty: int) -> _Pool:
         used = _quantity(section(section(pool, "status"), "resources").get(resource))
         if used + qty > _quantity(limit):
             return _Pool(name, "no", f"its limit of {limit} {resource} is used up ({used} in use)", cats)
-    if resource not in GPU_CATEGORIES:
+    if resource not in ACCELERATORS:
         return _Pool(name, "unknown", f"kwait has no rule for {resource}", cats)
-    gpu_cats, family = GPU_CATEGORIES[resource], GPU_FAMILY[resource]
+    label, gpu_cats, family = ACCELERATORS[resource]
     # Requirements that name the accelerator or an instance group decide first.
-    count = reqs.get("karpenter.k8s.aws/instance-gpu-count")
+    count = _first(reqs, GPU_COUNT_KEYS)
     if resource == "nvidia.com/gpu" and count:
         op, vals = count.get("operator"), _req_values(count)
         if op == "DoesNotExist" or (op == "In" and not any(_quantity(v) >= qty for v in vals)):
@@ -157,16 +169,18 @@ def _pool_answer(pool: dict, pod: dict, resource: str, qty: int) -> _Pool:
         for key in GPU_ATTRIBUTE_KEYS:
             if reqs.get(key, {}).get("operator") == "DoesNotExist":
                 return _Pool(name, "no", f"its {key} requirement excludes GPU instance types", cats)
-    cat = reqs.get(CATEGORY_KEY)
+    cat = _first(reqs, CATEGORY_KEYS)
     if cat and cat.get("operator") == "In" and not gpu_cats & set(_req_values(cat)):
-        return _Pool(name, "no", f"none of {', '.join(sorted(_req_values(cat)))} has {resource} on AWS", cats)
+        allowed = ", ".join(sorted(_req_values(cat)))
+        return _Pool(name, "no", f"instance categories {allowed}, which have no {label} instance types", "", "allows")
     if cat and cat.get("operator") == "NotIn" and gpu_cats <= set(_req_values(cat)):
         return _Pool(
             name, "no", f"it excludes {', '.join(sorted(gpu_cats))}, the categories that have {resource}", cats
         )
-    fam = reqs.get(FAMILY_KEY)
+    fam = _first(reqs, FAMILY_KEYS)
     if fam and fam.get("operator") == "In" and not any(family.match(v) for v in _req_values(fam)):
-        return _Pool(name, "no", f"none of the instance families {', '.join(_req_values(fam))} has {resource}", cats)
+        allowed = ", ".join(sorted(_req_values(fam)))
+        return _Pool(name, "no", f"instance families {allowed}, which have no {label} instance types", "", "allows")
     for key in TYPE_KEYS:
         typ = reqs.get(key)
         if typ and typ.get("operator") == "In" and not any(family.match(v.split(".")[0]) for v in _req_values(typ)):
@@ -251,11 +265,10 @@ def check_resource(
     elif not pools:
         seen.append("no NodePool exists")
     for p in pools:
-        seen.append(
-            f"NodePool {p.name} ({p.categories}) cannot be used: {p.text}"
-            if p.answer == "no"
-            else f"NodePool {p.name}: {p.text}"
-        )
+        if p.answer != "no":
+            seen.append(f"NodePool {p.name}: {p.text}")
+        else:
+            seen.append(f"NodePool {p.name}{f' ({p.categories})' if p.categories else ''} {p.verb} {p.text}")
     if event:
         seen.append(f"Karpenter event: {event}")
     scheduler = next(
@@ -288,10 +301,17 @@ def check_pod(kube: Kube, pod: dict, namespace: str, extra_events: Optional[list
         nodes = [n for n in kube.get("nodes").get("items") or [] if isinstance(n, dict)]
     except KubectlError:
         return None
-    try:
-        running: Optional[list] = [p for p in kube.get("pods", "-A").get("items") or [] if isinstance(p, dict)]
-    except KubectlError:
-        running = None
+    running: Optional[list] = None
+    # The pods of every namespace are only needed to see what is in use on a node that has the resource.
+    if any(
+        _quantity(section(section(n, "status"), "allocatable").get(res)) >= qty
+        for n in nodes
+        for res, qty in wanted.items()
+    ):
+        try:
+            running = [p for p in kube.get("pods", "-A").get("items") or [] if isinstance(p, dict)]
+        except KubectlError:
+            running = None
     names = {_name(pod)}
     events = extra_events
     if events is None:

@@ -12,6 +12,9 @@ All notable changes are listed here. The format follows Keep a Changelog and the
 - A test shows that `--llm-service` with `--api-key-env` is not refused.
 - `.gitleaks.toml` allows the made-up test key in `tests/test_llm_key.py`. `gitleaks git --log-opts=--all` reports no findings.
 - `--preflight` checks whether the pods of a workload can be placed, from the extended resources they request (for example `nvidia.com/gpu`), the nodes, the Karpenter NodePools and the scheduler and Karpenter events. It runs only `kubectl get`, does not wait, and exits 0 or 1 with the cause. The rule for a NodePool that can create a node, and its limits, are in the README.
+- `--preflight` and `--fail-fast` read the EKS Auto Mode label `eks.amazonaws.com/instance-category` and `instance-family` as well as the `karpenter.k8s.aws/` ones. A NodePool that allows only categories without the accelerator (for example `c, m, r` for `nvidia.com/gpu`) is refused on that evidence, which now names the categories. The table is in `src/kwait/preflight.py` and applies to AWS Karpenter providers only.
+- `--fail-fast` runs the placement check for any unschedulable pod that requests an extended resource, so it also stops on a cluster with no nodes, where the scheduler says `no nodes available`.
+- `--preflight` reads the pods of every namespace only when a node has the resource, which saves one `kubectl get` in the common case.
 - `--fail-fast` stops with exit 1 and the cause `resource-unobtainable` when a pod requests an extended resource that no node has and no NodePool can create. Before, kwait named the cause and waited for the full timeout.
 
 ## 0.1.4 - 2026-12-13

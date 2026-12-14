@@ -140,8 +140,9 @@ def _scheduling_causes(pod: dict, kube: Kube, ns: str) -> list:
         causes.append(cause)
     if not causes:
         causes.append(Cause("unschedulable", "The scheduler cannot place the pod", _clip(message), [name]))
-    if any(c.code == "insufficient-resources" and c.rank_override is not None for c in causes):
-        causes += _unobtainable_resource(kube, pod, ns)  # an extended resource such as nvidia.com/gpu
+    # An extended resource such as nvidia.com/gpu that no node has and no NodePool can create. The scheduler message
+    # does not decide this: with no nodes at all it says "no nodes available", not "Insufficient".
+    causes += _unobtainable_resource(kube, pod, ns)
     taints = [c for c in causes if c.code == "taints"]
     no_nodes = "no nodes available" in message.lower() or bool(re.match(r"\s*0/0 nodes", message))
     # With no nodes at all (node pools scaled to zero), the pod waits for Karpenter to create a node. When no
