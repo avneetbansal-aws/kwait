@@ -24,9 +24,10 @@ Releases are immutable on this repository: once published, a release and its ass
 
 To test the build without a release, start the workflow by hand from the Actions tab or with `gh workflow run release.yml -f tag=vX.Y.Z -f dry_run=true`. A dry run builds and attests the files and keeps them only as the workflow artifact `release-files`. It creates and publishes no release.
 
-After attestation, the workflow publishes to PyPI with trusted publishing and no stored token. The job `publish-testpypi` (environment `testpypi`) uploads the attested sdist and wheel to TestPyPI. The matrix job `verify-testpypi` installs the exact version in a clean venv on Python 3.10 and 3.13 and runs `kwait --version` and `kwait --help`. Then `publish-pypi` (environment `pypi`) uploads the same files to PyPI and `verify-pypi` repeats the install check. Both publish jobs use the files from the `release-files` artifact and do not rebuild. Only these two jobs hold `id-token: write` besides the attestation job. A dry run skips every publish job.
+After attestation, the workflow publishes to PyPI with trusted publishing and no stored token. The job `publish-pypi` (environment `pypi`) uploads the attested sdist and wheel from the `release-files` artifact and does not rebuild. TestPyPI is not used. The matrix job `install-check` runs after the upload, installs the exact version from PyPI in a clean venv on Python 3.10 and 3.13 and runs `kwait --version` and `kwait --help`. It cannot block the upload or the GitHub release. Only `publish-pypi` holds `id-token: write` besides the attestation job. A dry run skips the publish, install-check and release jobs.
 
-Before the first release, register the workflow as a trusted publisher on test.pypi.org and pypi.org (a pending publisher, because the project does not exist yet). Use owner `avneetbansal-aws`, repository `kwait`, workflow `release.yml` and the environment name `testpypi` or `pypi`. The `pypi` environment requires a reviewer, so the upload waits for the owner approval named in gate 6.
+The trusted publisher is registered on the pypi.org project `kwait`: GitHub, owner `avneetbansal-aws`, repository `kwait`, workflow `release.yml`, environment `pypi`. The `pypi` environment requires a reviewer, so the upload waits for the owner approval named in gate 6. Do not keep an account-wide API token once trusted publishing works.
+
 ## Verifying a download
 Download a file from the release page and check its provenance with the GitHub CLI:
 
