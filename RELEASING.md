@@ -17,7 +17,7 @@ A release goes to GitHub first. Publishing outside GitHub (PyPI, a Zenodo record
 2. Push the tag `vX.Y.Z`. The release workflow creates and publishes the GitHub release. Do not create releases by hand.
 3. Approve the `pypi` environment deployment once the gates are met. Zenodo is connected to the repository and archives each published release with a DOI. Add the new DOI to `CITATION.cff` and the README afterwards.
 
-4. After each release, plugins/wait-explain.yaml must point at the new asset URL and sha256 value. The job `update-manifest` in the release workflow does this and opens a pull request named `krew-manifest-vX.Y.Z` after the release is published. Merge it. Once branch protection requires pull requests on main (repository hardening phase 2), this pull request is the only way the manifest reaches main, and the repository setting that lets Actions create pull requests must be on. To do it by hand, run `python packaging/krew.py manifest --version X.Y.Z --dist <downloaded assets> --base-uri https://github.com/avneetbansal-aws/kwait/releases/download/vX.Y.Z`, and then start the workflow `krew-install` to test the install through the index.
+4. After each release, plugins/wait-explain.yaml must point at the new asset URL and sha256 value. The job `update-manifest` in the release workflow tries to open a pull request for this, but the repository setting that lets Actions create pull requests is off, so the job is non-blocking and the manifest is updated by hand. Run `python packaging/krew.py manifest --version X.Y.Z --dist <downloaded assets> --base-uri https://github.com/avneetbansal-aws/kwait/releases/download/vX.Y.Z`, open a pull request with the result, and then start the workflow `krew-install` to test the install through the index.
 Version 0.1.4 was uploaded to PyPI once by hand with an API token, from the attested files of its GitHub release, before trusted publishing was set up. PyPI therefore shows no provenance for 0.1.4. Its GitHub release files carry it. Later versions are published by the workflow.
 
 ## Release workflow
@@ -41,3 +41,5 @@ gh attestation verify kwait-0.1.4-py3-none-any.whl --repo avneetbansal-aws/kwait
 ```
 
 The command confirms that the file was built by the release workflow of this repository from the tagged commit. To check file integrity only, run `sha256sum --check SHA256SUMS` in the folder with the downloaded files. The same `gh attestation verify` command works for the sdist and for `kwait.cdx.json`.
+## Changes to main
+Main is protected: every change, including version bumps, CHANGELOG edits, DOI updates and edits made in the GitHub web editor, goes through a pull request with passing checks (pytest (3.10), pytest (3.12) and lint). Use a squash or rebase merge. Nobody can push directly to main, including the owner. Pushing the tag X.Y.Z is not a push to main, and elease.yml still runs from the pushed tag. Tags that start with  cannot be moved or deleted.

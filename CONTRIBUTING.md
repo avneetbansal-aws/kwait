@@ -21,6 +21,8 @@ Formatting is checked in CI with ruff 0.17.7. To run the same check locally, ins
 
 The real-cluster scenarios need a disposable cluster. See `e2e/README.md`.
 
+## Changes to main
+All changes go through a pull request, including small fixes and edits made in the GitHub web editor. Direct pushes to main are refused. The pull request needs the checks `pytest (3.10)`, `pytest (3.12)` and `lint` to pass and the branch to be up to date with main. Conversations must be resolved before the merge. No approval is required, because the owner is the only maintainer. Commits must be signed and the history stays linear, so use a squash or rebase merge.
 ## Releases
 
 See `RELEASING.md`.
