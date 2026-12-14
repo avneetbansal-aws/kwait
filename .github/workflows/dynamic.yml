@@ -59,7 +59,8 @@ jobs:
         if: always()
         with:
           name: dynamic-rollout
-          path: docs/e2e/  scale:
+          path: docs/e2e/
+  scale:
     permissions:
       contents: read
     runs-on: ubuntu-latest
