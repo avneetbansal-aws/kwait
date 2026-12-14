@@ -301,13 +301,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # macOS is not in the release gate: hosted macOS runners can queue past the job timeout, which blocked
+          # the 0.2.0 release (run 49325017675). The macOS install passed in dry run 49221706051. To run it again,
+          # add this entry back for a dry run:
+          # - os: macos-latest, krew_asset: krew-darwin_arm64,
+          #   krew_sha256: cd6e58b4e954e301abd19001d772846997216d696bcaa58f0bcf04708339ece3, archive_suffix: unix.tar.gz
           - os: ubuntu-latest
             krew_asset: krew-linux_amd64
             krew_sha256: 5d5a221fffdf331d1c5c68d9917530ecd102e0def5b5a6d62eeed1c404efb28a
-            archive_suffix: unix.tar.gz
-          - os: macos-latest
-            krew_asset: krew-darwin_arm64
-            krew_sha256: cd6e58b4e954e301abd19001d772846997216d696bcaa58f0bcf04708339ece3
             archive_suffix: unix.tar.gz
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
