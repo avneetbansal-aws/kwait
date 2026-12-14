@@ -1,0 +1,100 @@
+{
+  "versions": {
+    "client": "v1.37.3",
+    "server": "v1.37.1-eks-91f89a9"
+  },
+  "scenarios": [
+    {
+      "id": "gpu-preflight",
+      "title": "Pod requests 1 nvidia.com/gpu, no node has a GPU and there is no Karpenter, with --preflight",
+      "kind": "scheduling",
+      "expected": {
+        "exit": 1,
+        "cause": "resource-unobtainable"
+      },
+      "actual": {
+        "exit": 1,
+        "outcome": "failed",
+        "cause": "resource-unobtainable",
+        "cause_title": "No node has enough nvidia.com/gpu and no NodePool can create one",
+        "evidence": "0 node(s) checked. none has 1 nvidia.com/gpu allocatable. NodePool general-purpose allows instance categories c, m, r, which have no GPU instance types. NodePool system (instance categories c, m, r) cannot be used: its taints are not tolerated by the pod. Karpenter event: Failed to schedule pod, did not tolerate taint (taint=CriticalAddonsOnly:NoSchedule); no instance type has enough resources, requirements=eks.amazonaws.com/instance-category In [c m r], eks.amazonaws.com/instance-generation Exists >=5, eks.amazonaws.com/nod.... Scheduler: no nodes available to schedule pods",
+        "summary": "preflight: No node has enough nvidia.com/gpu and no NodePool can create one",
+        "elapsed_seconds": 8.0,
+        "all_causes": [
+          "resource-unobtainable"
+        ],
+        "llm": null
+      },
+      "metrics": null,
+      "cluster_note": null,
+      "runs": 1,
+      "runs_matched": 1,
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "gpu-fail-fast",
+      "title": "Pod requests 1 nvidia.com/gpu, no node has a GPU and there is no Karpenter, with --fail-fast",
+      "kind": "scheduling",
+      "expected": {
+        "exit": 1,
+        "cause": "resource-unobtainable"
+      },
+      "actual": {
+        "exit": 1,
+        "outcome": "failed",
+        "cause": "resource-unobtainable",
+        "cause_title": "No node has enough nvidia.com/gpu and no NodePool can create one",
+        "evidence": "0 node(s) checked. none has 1 nvidia.com/gpu allocatable. NodePool general-purpose allows instance categories c, m, r, which have no GPU instance types. NodePool system (instance categories c, m, r) cannot be used: its taints are not tolerated by the pod. Karpenter event: Failed to schedule pod, did not tolerate taint (taint=CriticalAddonsOnly:NoSchedule); no instance type has enough resources, requirements=eks.amazonaws.com/instance-category In [c m r], eks.amazonaws.com/instance-generation Exists >=5, eks.amazonaws.com/nod.... Scheduler: no nodes available to schedule pods",
+        "summary": "0/1 available, 1 updated",
+        "elapsed_seconds": 3.5,
+        "all_causes": [
+          "resource-unobtainable",
+          "unschedulable"
+        ],
+        "llm": null
+      },
+      "metrics": null,
+      "cluster_note": null,
+      "runs": 1,
+      "runs_matched": 1,
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "llm-sim-healthy",
+      "title": "Simulated LLM server that completes at once",
+      "kind": "llm",
+      "expected": {
+        "exit": 0,
+        "cause": null
+      },
+      "actual": {
+        "exit": 0,
+        "outcome": "ready",
+        "cause": null,
+        "cause_title": null,
+        "evidence": null,
+        "summary": "1/1 available, 1 updated, LLM completion ok (sim-model)",
+        "elapsed_seconds": 45.1,
+        "all_causes": [],
+        "llm": {
+          "base_url": "http://127.0.0.1:55613/v1",
+          "model": "sim-model",
+          "highest_rung_passed": "completion",
+          "kubernetes_ready_at_seconds": 23.3,
+          "first_completion_at_seconds": 39.0,
+          "gap_seconds": 15.7,
+          "attempts": 3,
+          "completion_sample": "ready"
+        }
+      },
+      "metrics": null,
+      "cluster_note": null,
+      "runs": 1,
+      "runs_matched": 0,
+      "status": "mismatch",
+      "note": ""
+    }
+  ]
+}
