@@ -51,6 +51,8 @@ jobs:
           namespace: demo
           timeout: "90"
           fail-fast: "true"
+      - name: Keep the broken result file
+        run: cp "$RUNNER_TEMP/kwait-result.json" "$RUNNER_TEMP/bad.json"
       - name: Hostile resource input, expect failure and no command run
         id: inj
         continue-on-error: true
@@ -71,19 +73,18 @@ jobs:
         env:
           GOOD: ${{ steps.good.outcome }}
           BAD: ${{ steps.bad.outcome }}
-          BAD_RESULT: ${{ steps.bad.outputs.result }}
           INJ: ${{ steps.inj.outcome }}
           PKG: ${{ steps.pkg.outcome }}
         run: |
           echo "good=$GOOD bad=$BAD inj=$INJ pkg=$PKG"
           echo "--- result file of the broken run"
-          cat "$BAD_RESULT"
+          cat "$RUNNER_TEMP/bad.json"
           [ "$GOOD" = "success" ]
           [ "$BAD" = "failure" ]
           [ "$INJ" = "failure" ]
           [ "$PKG" = "failure" ]
           [ ! -e /tmp/pwned ]
-          grep -qi "image" "$BAD_RESULT"
+          grep -qi "image" "$RUNNER_TEMP/bad.json"
   image:
     name: Image on kind
     permissions:
