@@ -36,7 +36,7 @@ inputs:
 
 outputs:
   result:
-    description: Path to the JSON result file.
+    description: Path to the JSON result file. GitHub exposes it only when the step succeeds. After a failure the same file is at $RUNNER_TEMP/kwait-result.json and its content is printed in the step log.
     value: ${{ steps.run.outputs.result }}
 
 runs:
@@ -73,8 +73,8 @@ runs:
         [ "$KWAIT_FAIL_FAST" = "true" ] && args+=(--fail-fast)
         [ "$KWAIT_ENDPOINTS" = "true" ] && args+=(--endpoints)
         out="${RUNNER_TEMP}/kwait-result.json"
-        kwait "${args[@]}" > "$out"
-        code=$?
+        code=0
+        kwait "${args[@]}" > "$out" || code=$?
         echo "result=$out" >> "$GITHUB_OUTPUT"
         cat "$out"
         exit "$code"
