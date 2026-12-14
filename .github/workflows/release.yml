@@ -100,7 +100,7 @@ jobs:
         run: python "$RUNNER_TEMP/krew.py" archives --version "${TAG#v}" --pyz dist/kwait.pyz --license LICENSE --out dist
       - name: Write checksums
         working-directory: dist
-        run: sha256sum -- *.tar.gz *.whl *.zip kwait.cdx.json kwait.pyz > SHA256SUMS
+        run: sha256sum -- *.tar.gz *.whl kwait.cdx.json kwait.pyz > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-files
@@ -123,7 +123,6 @@ jobs:
           subject-path: |
             dist/*.tar.gz
             dist/*.whl
-            dist/*.zip
             dist/kwait.cdx.json
             dist/kwait.pyz
   check-pyz:
@@ -296,16 +295,11 @@ jobs:
             krew_asset: krew-darwin_arm64
             krew_sha256: cd6e58b4e954e301abd19001d772846997216d696bcaa58f0bcf04708339ece3
             archive_suffix: unix.tar.gz
-          - os: windows-latest
-            krew_asset: krew-windows_amd64
-            krew_sha256: 1fbbb665b61d8a42246818eca47b160f1eab20fe9a3673974d1f28a73bcaddf7
-            archive_suffix: windows.zip
-    defaults:
-      run:
-        shell: bash
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
       KREW_VERSION: v0.5.0
+      KUBECTL_VERSION: v1.34.3
+      KUBECTL_SHA256: e51367d2107d605f4edd7c2fb25897b0c0695a7de1a9f9d04cd6c9356b890b14 # darwin/arm64, used on macOS only
       KREW_ASSET: ${{ matrix.krew_asset }}
       KREW_SHA256: ${{ matrix.krew_sha256 }}
       ARCHIVE_SUFFIX: ${{ matrix.archive_suffix }}
@@ -330,6 +324,16 @@ jobs:
           tar -xzf krew.tar.gz
           export KREW_ROOT="$RUNNER_TEMP/krew-root"
           ./"${KREW_ASSET}"* install krew
+      - name: Install kubectl, which the macOS runner image does not include
+        if: ${{ runner.os == 'macOS' }}
+        run: |
+          curl --fail --silent --show-error --location --retry 3 -o kubectl \
+            "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/darwin/arm64/kubectl"
+          python3 -c "import hashlib,sys; d=hashlib.sha256(open('kubectl','rb').read()).hexdigest(); sys.exit(0 if d==sys.argv[1] else 'checksum mismatch: '+d)" "$KUBECTL_SHA256"
+          chmod +x kubectl
+          mkdir -p "$HOME/bin"
+          mv kubectl "$HOME/bin/kubectl"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
       - name: Install wait-explain from a manifest that points at the built archive
         run: |
           export KREW_ROOT="$RUNNER_TEMP/krew-root"
@@ -367,6 +371,6 @@ jobs:
           fi
           gh release create "$TAG" --draft --verify-tag --title "$TAG" \
             --notes-file dist/RELEASE_NOTES.md \
-            dist/*.tar.gz dist/*.whl dist/*.zip dist/kwait.cdx.json dist/kwait.pyz dist/SHA256SUMS
+            dist/*.tar.gz dist/*.whl dist/kwait.cdx.json dist/kwait.pyz dist/SHA256SUMS
       - name: Publish the release
         run: gh release edit "$TAG" --draft=false

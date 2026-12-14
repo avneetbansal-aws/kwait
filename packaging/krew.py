@@ -2,10 +2,11 @@
 
 Usage:
   python packaging/krew.py archives --version 0.2.0 --pyz dist/kwait.pyz --license LICENSE --out dist
-  python packaging/krew.py manifest --version 0.2.0 --dist dist --base-uri URL [--no-windows] > wait-explain.yaml
+  python packaging/krew.py manifest --version 0.2.0 --dist dist --base-uri URL > wait-explain.yaml
 
 The plugin is named wait-explain, so krew links the launcher as kubectl-wait_explain.
-Both archives hold the launcher, the unchanged kwait.pyz and the LICENSE. The standard library is enough.
+Linux and macOS only: krew accepts only .exe entry points on Windows, and a .cmd launcher fails there.
+The archive holds the launcher, the unchanged kwait.pyz and the LICENSE. The standard library is enough.
 """
 
 import argparse
@@ -15,8 +16,6 @@ import io
 import os
 import sys
 import tarfile
-import time
-import zipfile
 from pathlib import Path
 
 NAME = "wait-explain"
@@ -36,21 +35,15 @@ done
 exec python3 "$(dirname "$self")/kwait.pyz" "$@"
 """
 
-WINDOWS_LAUNCHER = """@echo off\r
-rem Runs kwait.pyz with the Python launcher, or with python when py is missing.\r
-where py >nul 2>nul && (py -3 "%~dp0kwait.pyz" %* & exit /b %errorlevel%)\r
-python "%~dp0kwait.pyz" %*\r
-"""
 
-
-def archive_names(version):
-    return f"{NAME}-{version}-unix.tar.gz", f"{NAME}-{version}-windows.zip"
+def archive_name(version):
+    return f"{NAME}-{version}-unix.tar.gz"
 
 
 def build_archives(version, pyz, license_file, out):
     epoch = int(os.environ.get("SOURCE_DATE_EPOCH", "315532800"))
     out.mkdir(parents=True, exist_ok=True)
-    unix_name, windows_name = archive_names(version)
+    unix_name = archive_name(version)
     pyz_bytes = Path(pyz).read_bytes()
     license_bytes = Path(license_file).read_bytes()
 
@@ -71,28 +64,15 @@ def build_archives(version, pyz, license_file, out):
         with gzip.GzipFile(filename="", mode="wb", fileobj=handle, mtime=0) as gz:
             gz.write(raw.getvalue())
 
-    windows_files = [
-        (LAUNCHER + ".cmd", WINDOWS_LAUNCHER.encode()),
-        (PYZ, pyz_bytes),
-        ("LICENSE", license_bytes),
-    ]
-    stamp = max(epoch, 315532800)
-    date_time = time.gmtime(stamp)[:6]
-    with zipfile.ZipFile(out / windows_name, "w", zipfile.ZIP_DEFLATED) as archive:
-        for name, data in windows_files:
-            info = zipfile.ZipInfo(name, date_time)
-            info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16
-            archive.writestr(info, data)
-    return unix_name, windows_name
+    return unix_name
 
 
 def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def manifest(version, dist, base_uri, windows=True):
-    unix_name, windows_name = archive_names(version)
+def manifest(version, dist, base_uri):
+    unix_name = archive_name(version)
     base = base_uri.rstrip("/")
     lines = [
         "apiVersion: krew.googlecontainertools.github.com/v1alpha2",
@@ -108,8 +88,7 @@ def manifest(version, dist, base_uri, windows=True):
         "    cause found in the cluster: scheduling, image pulls, probes, quota and more.",
         "    It only reads from the cluster. Run kubectl wait-explain --help for the options.",
         "  caveats: |",
-        "    Requires Python 3.10 or newer on the PATH (python3 on Linux and macOS, py or python on Windows)",
-        "    and kubectl.",
+        "    Requires Python 3.10 or newer as python3 on the PATH, and kubectl.",
         "  platforms:",
         "  - selector:",
         "      matchExpressions:",
@@ -118,15 +97,6 @@ def manifest(version, dist, base_uri, windows=True):
         f"    sha256: {sha256(Path(dist) / unix_name)}",
         f"    bin: {LAUNCHER}",
     ]
-    if windows:
-        lines += [
-            "  - selector:",
-            "      matchLabels:",
-            "        os: windows",
-            f"    uri: {base}/{windows_name}",
-            f"    sha256: {sha256(Path(dist) / windows_name)}",
-            f"    bin: {LAUNCHER}.cmd",
-        ]
     return "\n".join(lines) + "\n"
 
 
@@ -142,13 +112,11 @@ def main(argv=None):
     man.add_argument("--version", required=True)
     man.add_argument("--dist", required=True)
     man.add_argument("--base-uri", required=True)
-    man.add_argument("--no-windows", action="store_true")
     args = parser.parse_args(argv)
     if args.command == "archives":
-        for name in build_archives(args.version, args.pyz, args.license, Path(args.out)):
-            print(name)
+        print(build_archives(args.version, args.pyz, args.license, Path(args.out)))
     else:
-        sys.stdout.write(manifest(args.version, args.dist, args.base_uri, not args.no_windows))
+        sys.stdout.write(manifest(args.version, args.dist, args.base_uri))
 
 
 if __name__ == "__main__":
