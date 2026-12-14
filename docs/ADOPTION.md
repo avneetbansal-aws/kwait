@@ -67,7 +67,9 @@ gh release download v0.2.0 --repo avneetbansal-aws/kwait --pattern kwait.pyz --p
 sha256sum --check --ignore-missing SHA256SUMS
 gh attestation verify kwait.pyz --repo avneetbansal-aws/kwait
 python3 kwait.pyz deployment/web -n shop --fail-fast
-```## Roll out safely
+```
+
+## Roll out safely
 
 1. Run `kwait ... || true` for a week. Read the explanations next to real failures.
 2. Remove `|| true` and add `--fail-fast`.
