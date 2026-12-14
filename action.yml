@@ -53,7 +53,6 @@ runs:
         case "${KWAIT_PACKAGE}" in -*) echo "The package input must not start with a dash" >&2; exit 3 ;; esac
         python3 -m venv "$RUNNER_TEMP/kwait-venv"
         "$RUNNER_TEMP/kwait-venv/bin/python" -m pip install --quiet "${KWAIT_PACKAGE:-$KWAIT_ACTION_PATH}"
-        echo "$RUNNER_TEMP/kwait-venv/bin" >> "$GITHUB_PATH"
 
     - name: Wait
       id: run
