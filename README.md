@@ -1,6 +1,6 @@
 # kwait
 
-[![test](https://github.com/avneetbansal-aws/kwait/actions/workflows/test.yml/badge.svg)](https://github.com/avneetbansal-aws/kwait/actions/workflows/test.yml) [![e2e](https://github.com/avneetbansal-aws/kwait/actions/workflows/e2e.yml/badge.svg)](https://github.com/avneetbansal-aws/kwait/actions/workflows/e2e.yml)
+[![test](https://github.com/avneetbansal-aws/kwait/actions/workflows/test.yml/badge.svg)](https://github.com/avneetbansal-aws/kwait/actions/workflows/test.yml) [![e2e](https://github.com/avneetbansal-aws/kwait/actions/workflows/e2e.yml/badge.svg)](https://github.com/avneetbansal-aws/kwait/actions/workflows/e2e.yml) [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25202829.svg)](https://doi.org/10.5281/zenodo.25202829)
 
 `kwait` waits until a Kubernetes resource is ready. When it is not ready, it says why in plain words.
 
@@ -219,6 +219,10 @@ kwait answers one question for one resource: is it ready yet, and if not, what i
 The closest tools are kube-health, which also waits and reports a tree of health, and k8sgpt, whose analyzers cover many more kinds than kwait. kwait differs in three ways. It is built to gate a pipeline step: one call, a timeout, exit codes 0 to 3 and one JSON result. It ranks several possible causes into one most likely cause with the evidence that supports it, for example a ResourceQuota above an image pull, or a node selector that no node or Karpenter NodePool can satisfy above the taints in the scheduler message. And it can wait past Pod Ready until an OpenAI-compatible server returns a real completion, which none of the tools above do. It gives the same answer for the same cluster state because it uses no model, and it works offline apart from the cluster connection that kubectl already has. In short, kwait is the CI gate that waits and explains. The other tools are for looking around, scanning or investigating.
 
 kwait does less in other places. It does not read container logs, which why-fail and HolmesGPT use. It covers fewer kinds of problem than the k8sgpt analyzers, and it explains one resource at a time, not the whole cluster. why-pending models the scheduler's filters in more depth than kwait's reading of the scheduler message. It needs Python, while kube-health, why-pending, why-fail, k8sgpt and Popeye ship as single binaries.
+
+## Citing
+
+kwait is archived on Zenodo. The concept DOI [10.5281/zenodo.25202829](https://doi.org/10.5281/zenodo.25202829) always points to the latest version, and each release has its own DOI (0.2.0: [10.5281/zenodo.25202830](https://doi.org/10.5281/zenodo.25202830)). [CITATION.cff](CITATION.cff) holds the citation metadata, and GitHub shows it under "Cite this repository".
 
 ## Licence
 
