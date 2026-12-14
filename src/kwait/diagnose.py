@@ -713,7 +713,7 @@ def _parse_time(text) -> Optional[datetime]:
 
 
 def _terminating_causes(pod: dict, now: datetime) -> list:
-    """A pod with a deletionTimestamp is shutting down. The rollout may wait for it with no count changing.
+    """A pod with a deletionTimestamp is shutting down. A StatefulSet rollout waits for it with no count changing.
 
     The API sets deletionTimestamp to the moment the grace period ends and deletionGracePeriodSeconds to its length.
     """
@@ -726,7 +726,7 @@ def _terminating_causes(pod: dict, now: datetime) -> list:
         grace = section(pod, "spec").get("terminationGracePeriodSeconds", 30)
     grace = int(grace) if isinstance(grace, (int, float)) else 30
     seconds = max(0, int((now - ends).total_seconds()) + grace)
-    evidence = "the pod is shutting down and the rollout cannot go on until it is gone"
+    evidence = "the pod is shutting down, and a StatefulSet creates its replacement only after it is gone"
     if seconds > grace:
         evidence = "the pod is still running after its grace period, the kubelet is expected to stop it any moment"
     name = _name(pod)

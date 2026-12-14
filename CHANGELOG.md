@@ -8,7 +8,7 @@ All notable changes are listed here. The format follows Keep a Changelog and the
 - `--progress-timeout SECONDS` ends the wait with exit 2 when the observed state has not changed for that long, separate from `--timeout`. It is off by default.
 - While a pod of the resource is terminating, the explanation names it with its grace period and how long it has been terminating (cause code `pod-terminating`), instead of `No known cause found`. The cause is also the only one given for a terminating pod, so its failing readiness probe is no longer reported.
 - README section on `--timeout`, `--progress-timeout`, `--stall`, `--fail-fast` and `progressDeadlineSeconds`, with the exit code of each.
-- Dynamic scenarios `slow-rollout-passes` and `slow-rollout-progress-timeout` (maxSurge 0, maxUnavailable 1, a container that takes about 60 s to stop).
+- Dynamic scenarios `slow-stop-deployment` (maxSurge 0, maxUnavailable 1, a container that takes about 60 s to stop), `slow-rollout-passes` and `slow-rollout-progress-timeout` (a StatefulSet with the same container).
 ## 0.2.0 - 2026-12-14
 ### Changed
 - The image pull Evidence line names the container, the image and a short reason (not found, unauthorized, manifest unknown, pull rate limit, invalid image name, registry unreachable). The full kubelet text is kept in a new `detail` field of the cause in the JSON result.

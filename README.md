@@ -85,7 +85,7 @@ The progress line is printed again only when the state changes. If nothing chang
 
 ## Slow rollouts and stuck rollouts
 
-A rollout can be slow and healthy, for example `maxSurge: 0` with a long `terminationGracePeriodSeconds`, where each replacement takes minutes. A rollout can also be stuck. Four settings decide how kwait treats them.
+A rollout can be slow and healthy, for example a StatefulSet whose pods need minutes to start or to stop, replaced one at a time. A rollout can also be stuck. Four settings decide how kwait treats them.
 
 | Setting | What it does | Exit code |
 | --- | --- | --- |
@@ -96,9 +96,9 @@ A rollout can be slow and healthy, for example `maxSurge: 0` with a long `termin
 
 The Deployment controller has its own limit, `progressDeadlineSeconds` (600 seconds unless the Deployment sets it). When the controller sees no progress for that long it sets `Progressing=False` with reason `ProgressDeadlineExceeded`, and kwait reports the Deployment as failed with exit 1. The controller restarts that deadline whenever the rollout makes progress, so a slow rollout does not trip it.
 
-`--progress-timeout` does not default to `progressDeadlineSeconds`. The controller already reports that deadline as a failure, and only Deployments have it. A default would also end waits with exit 2 for users who have not asked for it, and the controller measures progress by ReplicaSet scaling while kwait measures the state it prints. Set `--progress-timeout` yourself, larger than the longest step of the rollout: with a 120 second grace period, a value of 60 ends a healthy rollout while it waits for an old pod to terminate.
+`--progress-timeout` does not default to `progressDeadlineSeconds`. The controller already reports that deadline as a failure, and only Deployments have it. A default would also end waits with exit 2 for users who have not asked for it, and the controller measures progress by ReplicaSet scaling while kwait measures the state it prints. Set `--progress-timeout` yourself, larger than the longest step of the rollout. A value shorter than the time one pod needs to stop ends a healthy StatefulSet rollout while it waits for an old pod to terminate.
 
-While an old pod is terminating, the replica counts can stay the same for the whole grace period. The stall message then reads `Waiting for pod web-abc-1 to terminate (grace period 120 s, terminating for 45 s)` instead of `No known cause found`.
+A StatefulSet rolling update creates the new pod only after the old one is gone, so the replica counts can stay the same for as long as the old pod takes to stop, up to its grace period. The stall message then reads `Waiting for pod web-2 to terminate (grace period 120 s, terminating for 45 s)` instead of `No known cause found`. A Deployment does not wait this way. It starts the replacement as soon as the old pod begins to terminate, so `maxSurge: 0` with a long `terminationGracePeriodSeconds` does not slow the rollout by itself. In the kind scenario `slow-stop-deployment` (kind v1.34.11, three replicas, maxSurge 0, a container that needs about 60 s to stop) the rollout was ready in 14.7 s.
 ## Preflight for extended resources
 
 `kwait deploy/web --preflight` answers one question without waiting: can the pod be placed? It reads the extended resources the pod requests (any resource name that is not cpu, memory, ephemeral-storage or hugepages, for example `nvidia.com/gpu`), the nodes' allocatable values, taints and cordon state, the pods already running on each node, the Karpenter NodePools, and the events of the pending pods. It uses the pods that are waiting for a node, or the pod template when no pod exists yet, and it only runs `kubectl get`.
