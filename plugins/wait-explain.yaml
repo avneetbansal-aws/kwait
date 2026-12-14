@@ -1,0 +1,21 @@
+apiVersion: krew.googlecontainertools.github.com/v1alpha2
+kind: Plugin
+metadata:
+  name: wait-explain
+spec:
+  version: v0.2.0
+  homepage: https://github.com/avneetbansal-aws/kwait
+  shortDescription: Wait for a resource and explain why it is not ready
+  description: |
+    kwait waits until a Kubernetes resource is ready and, when it is not, reports the
+    cause found in the cluster: scheduling, image pulls, probes, quota and more.
+    It only reads from the cluster. Run kubectl wait-explain --help for the options.
+  caveats: |
+    Requires Python 3.10 or newer as python3 on the PATH, and kubectl.
+  platforms:
+  - selector:
+      matchExpressions:
+      - {key: os, operator: In, values: [darwin, linux]}
+    uri: https://github.com/avneetbansal-aws/kwait/releases/download/v0.2.0/wait-explain-0.2.0-unix.tar.gz
+    sha256: 00c4236fbbd3ee7f9e8574463c7406bb891a843e97a7e4e8058a9bc26ad13383
+    bin: kubectl-wait-explain

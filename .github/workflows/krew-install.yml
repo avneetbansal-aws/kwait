@@ -1,0 +1,65 @@
+name: krew-install
+# Tests the path a user follows: add the kwait index from this repository, install wait-explain from it and run it.
+# Start it by hand after the manifest in plugins/ changes. macOS is informational because hosted macOS runners can
+# queue past the timeout.
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  install:
+    name: Install through the kwait index on ${{ matrix.os }}
+    permissions:
+      contents: read
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ matrix.timeout }}
+    continue-on-error: ${{ matrix.optional }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            krew_asset: krew-linux_amd64
+            krew_sha256: 5d5a221fffdf331d1c5c68d9917530ecd102e0def5b5a6d62eeed1c404efb28a
+            timeout: 15
+            optional: false
+          - os: macos-latest
+            krew_asset: krew-darwin_arm64
+            krew_sha256: cd6e58b4e954e301abd19001d772846997216d696bcaa58f0bcf04708339ece3
+            timeout: 10
+            optional: true
+    env:
+      KREW_VERSION: v0.5.0
+      KUBECTL_VERSION: v1.34.3
+      KUBECTL_SHA256: e51367d2107d605f4edd7c2fb25897b0c0695a7de1a9f9d04cd6c9356b890b14 # darwin/arm64, used on macOS only
+      KREW_ASSET: ${{ matrix.krew_asset }}
+      KREW_SHA256: ${{ matrix.krew_sha256 }}
+    steps:
+      - name: Install krew from a pinned release and verify its checksum
+        run: |
+          mkdir -p "$RUNNER_TEMP/krew-download"
+          cd "$RUNNER_TEMP/krew-download"
+          curl --fail --silent --show-error --location --retry 3 -o krew.tar.gz \
+            "https://github.com/kubernetes-sigs/krew/releases/download/${KREW_VERSION}/${KREW_ASSET}.tar.gz"
+          python3 -c "import hashlib,sys; d=hashlib.sha256(open('krew.tar.gz','rb').read()).hexdigest(); sys.exit(0 if d==sys.argv[1] else 'checksum mismatch: '+d)" "$KREW_SHA256"
+          tar -xzf krew.tar.gz
+          export KREW_ROOT="$RUNNER_TEMP/krew-root"
+          ./"${KREW_ASSET}"* install krew
+      - name: Install kubectl, which the macOS runner image does not include
+        if: ${{ runner.os == 'macOS' }}
+        run: |
+          curl --fail --silent --show-error --location --retry 3 -o kubectl \
+            "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/darwin/arm64/kubectl"
+          python3 -c "import hashlib,sys; d=hashlib.sha256(open('kubectl','rb').read()).hexdigest(); sys.exit(0 if d==sys.argv[1] else 'checksum mismatch: '+d)" "$KUBECTL_SHA256"
+          chmod +x kubectl
+          mkdir -p "$HOME/bin"
+          mv kubectl "$HOME/bin/kubectl"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+      - name: Add the kwait index and install wait-explain
+        run: |
+          export KREW_ROOT="$RUNNER_TEMP/krew-root"
+          export PATH="$KREW_ROOT/bin:$PATH"
+          kubectl krew index add kwait https://github.com/avneetbansal-aws/kwait.git
+          kubectl krew install kwait/wait-explain
+          kubectl krew list
+          kubectl wait-explain --version | tee "$RUNNER_TEMP/version.txt"
+          grep -E '^kwait [0-9]+\.[0-9]+\.[0-9]+' "$RUNNER_TEMP/version.txt"
