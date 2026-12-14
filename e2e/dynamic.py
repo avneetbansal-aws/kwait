@@ -12,6 +12,16 @@ Expectations, written before any run
   scale-healthy            300 pause pods, all healthy. Expected exit 0, no cause.
   scale-crash-fraction     300 pods, those whose hostname ends in 0 to 4 exit 1, so a fraction crash. Expected exit 2,
                            first cause crash-loop.
+  slow-rollout-passes      Three replicas, maxSurge 0, maxUnavailable 1, and a container that needs about 60 s to stop
+                           (terminationGracePeriodSeconds 120). A template change is applied about 45 s after the first
+                           apply. The rollout replaces one pod at a time and takes minutes. With --timeout 420 and no
+                           progress limit kwait must wait it out: exit 0, no cause. If the progress line stays the same
+                           while an old pod terminates, the stall message must name that pod ("Waiting for pod ... to
+                           terminate (grace period 120 s, terminating for N s)") and not "No known cause found".
+  slow-rollout-progress-timeout
+                           The same rollout with --progress-timeout 30, shorter than the 60 s a pod needs to stop. If the
+                           observed state stays the same for 30 s, kwait must end the wait with exit 2 and the first cause
+                           pod-terminating. This shows the limit working and why it must be larger than the longest step.
 """
 
 from __future__ import annotations
@@ -28,9 +38,63 @@ CRASH_MANIFEST = deployment(
     extra_container="        readinessProbe: {httpGet: {path: /, port: 80}, periodSeconds: 2}\n",
 )
 FLAP_PROBE = "test $(( $(date +%s) / 5 % 2 )) -eq 0"
+SLOW_STOP = "trap 'sleep 60; exit 0' TERM; while true; do sleep 1; done"
+
+
+def slow_stop_deployment(revision):
+    """Three replicas, replaced one at a time (maxSurge 0, maxUnavailable 1), each old pod needs about 60 s to stop."""
+    return f"""
+apiVersion: apps/v1
+kind: Deployment
+metadata: {{name: web}}
+spec:
+  replicas: 3
+  strategy: {{type: RollingUpdate, rollingUpdate: {{maxSurge: 0, maxUnavailable: 1}}}}
+  selector: {{matchLabels: {{app: web}}}}
+  template:
+    metadata: {{labels: {{app: web}}}}
+    spec:
+      terminationGracePeriodSeconds: 120
+      containers:
+      - name: app
+        image: busybox:1.36
+        env: [{{name: REVISION, value: "{revision}"}}]
+        command: ["sh", "-c", {json.dumps(SLOW_STOP)}]
+"""
+
+
 CRASH_FRACTION = "case $(hostname) in *[0-4]) exit 1;; esac; sleep 3600"
 
 DYNAMIC = [
+    {
+        "id": "slow-rollout-passes",
+        "title": "Rollout with maxSurge 0 and a 60 s stop per pod, no progress limit",
+        "kind": "slow but healthy rollout",
+        "group": "rollout",
+        "manifest": slow_stop_deployment(1),
+        "manifest_late": slow_stop_deployment(2),
+        "settle": 45,
+        "resource": "deploy/web",
+        "timeout": 420,
+        "expect_exit": 0,
+        "expect_cause": None,
+        "heavy": False,
+    },
+    {
+        "id": "slow-rollout-progress-timeout",
+        "title": "Same rollout with --progress-timeout 30",
+        "kind": "slow but healthy rollout",
+        "group": "rollout",
+        "manifest": slow_stop_deployment(1),
+        "manifest_late": slow_stop_deployment(2),
+        "settle": 45,
+        "resource": "deploy/web",
+        "args": ["--progress-timeout", "30"],
+        "timeout": 420,
+        "expect_exit": 2,
+        "expect_cause": "pod-terminating",
+        "heavy": False,
+    },
     {
         "id": "crash-after-settle",
         "title": "Container serves for 40 s, then exits (default settle)",

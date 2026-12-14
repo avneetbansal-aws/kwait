@@ -29,7 +29,7 @@ from .waiter import (
 EPILOG = """exit codes:
   0  ready
   1  failed (the resource reported a failure, or --fail-fast found a cause that will not clear)
-  2  timed out
+  2  timed out (--timeout passed, or --progress-timeout seconds went by with no change)
   3  could not run (resource not found, kubectl missing, bad arguments)
 
 With --file or --helm, kwait waits for every resource at once and the worst outcome sets the exit code:
@@ -58,6 +58,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-n", "--namespace", default="default", help="namespace (default: default)")
     p.add_argument("--context", help="kubectl context (default: current context)")
     p.add_argument("--timeout", type=float, default=300, help="seconds to wait (default: 300)")
+    p.add_argument(
+        "--progress-timeout",
+        type=float,
+        default=0,
+        metavar="SECONDS",
+        help="stop with exit 2 when the observed state has not changed for this many seconds, whatever --timeout allows (default: 0, off)",
+    )
     p.add_argument("--interval", type=float, default=2, help="seconds between checks (default: 2)")
     p.add_argument("--stall", type=float, default=30, help="seconds without change before explaining (default: 30)")
     p.add_argument(
@@ -140,6 +147,7 @@ def wait_for_manifest(args: argparse.Namespace, kube: Kube, say, context: str) -
         timeout=args.timeout,
         interval=args.interval,
         stall=args.stall,
+        progress_timeout=args.progress_timeout,
         endpoints=args.endpoints,
         fail_fast=args.fail_fast,
         settle=args.settle,
@@ -243,6 +251,7 @@ def main(argv: Optional[list] = None, kube: Optional[Kube] = None) -> int:
         timeout=args.timeout,
         interval=args.interval,
         stall=args.stall,
+        progress_timeout=args.progress_timeout,
         endpoints=args.endpoints,
         fail_fast=args.fail_fast,
         settle=args.settle,

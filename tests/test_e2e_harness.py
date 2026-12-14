@@ -16,7 +16,7 @@ def test_dynamic_scenarios_have_required_keys():
     assert DYNAMIC
     for sc in DYNAMIC:
         assert REQUIRED <= set(sc), sc["id"]
-        assert sc["group"] in {"behaviour", "scale"}
+        assert sc["group"] in {"behaviour", "rollout", "scale"}
         assert sc["heavy"] is False
 
 

@@ -72,6 +72,7 @@ The progress line is printed again only when the state changes. If nothing chang
 | `-n`, `--namespace` | Namespace, default `default`. |
 | `--context` | kubectl context, default is the current one. |
 | `--timeout` | Seconds to wait, default 300. kubectl calls may use up to 10% more (at most 10 seconds) to explain the timeout, then they are stopped. |
+| `--progress-timeout` | Stop with exit 2 when the observed state has not changed for this many seconds, whatever `--timeout` still allows. Default 0 (off). See [Slow rollouts and stuck rollouts](#slow-rollouts-and-stuck-rollouts). |
 | `--interval` | Seconds between checks, default 2. |
 | `--stall` | Seconds without change before the first explanation, default 30. |
 | `--settle` | Seconds the resource must stay ready with no container restarts before kwait reports ready. Default 10. The resource's `minReadySeconds` is used when it is larger. 0 turns the check off. |
@@ -82,6 +83,22 @@ The progress line is printed again only when the state changes. If nothing chang
 | `--helm` | Wait for every resource of a Helm release in `--namespace`. See below. |
 | `--json` | Print one JSON result on stdout. Progress goes to stderr. |
 
+## Slow rollouts and stuck rollouts
+
+A rollout can be slow and healthy, for example `maxSurge: 0` with a long `terminationGracePeriodSeconds`, where each replacement takes minutes. A rollout can also be stuck. Four settings decide how kwait treats them.
+
+| Setting | What it does | Exit code |
+| --- | --- | --- |
+| `--timeout` | Total deadline for the whole wait. A slow rollout that needs longer than this fails the step. | 2 |
+| `--progress-timeout` | Deadline for no change. The clock restarts every time the progress line changes (replica counts, conditions, a pod that becomes ready). Use it with a large `--timeout` to let a long rollout finish and still end a stuck one early. Off by default. | 2 |
+| `--stall` | Prints the most likely cause once after that many seconds without change. It never ends the wait. | none |
+| `--fail-fast` | Ends the wait at once for causes that do not clear by themselves (image pull, configuration error, quota, admission denial, out of memory, unobtainable extended resources). Slowness is not one of them. | 1 |
+
+The Deployment controller has its own limit, `progressDeadlineSeconds` (600 seconds unless the Deployment sets it). When the controller sees no progress for that long it sets `Progressing=False` with reason `ProgressDeadlineExceeded`, and kwait reports the Deployment as failed with exit 1. The controller restarts that deadline whenever the rollout makes progress, so a slow rollout does not trip it.
+
+`--progress-timeout` does not default to `progressDeadlineSeconds`. The controller already reports that deadline as a failure, and only Deployments have it. A default would also end waits with exit 2 for users who have not asked for it, and the controller measures progress by ReplicaSet scaling while kwait measures the state it prints. Set `--progress-timeout` yourself, larger than the longest step of the rollout: with a 120 second grace period, a value of 60 ends a healthy rollout while it waits for an old pod to terminate.
+
+While an old pod is terminating, the replica counts can stay the same for the whole grace period. The stall message then reads `Waiting for pod web-abc-1 to terminate (grace period 120 s, terminating for 45 s)` instead of `No known cause found`.
 ## Preflight for extended resources
 
 `kwait deploy/web --preflight` answers one question without waiting: can the pod be placed? It reads the extended resources the pod requests (any resource name that is not cpu, memory, ephemeral-storage or hugepages, for example `nvidia.com/gpu`), the nodes' allocatable values, taints and cordon state, the pods already running on each node, the Karpenter NodePools, and the events of the pending pods. It uses the pods that are waiting for a node, or the pod template when no pod exists yet, and it only runs `kubectl get`.
@@ -159,7 +176,7 @@ Known problem with vLLM on Kubernetes: a Service named `vllm` makes Kubernetes i
 | --- | --- |
 | 0 | Ready. |
 | 1 | Failed. The resource reported a failure, or `--fail-fast` found a cause that will not clear. With `--preflight`, the pods cannot be placed. |
-| 2 | Timed out. |
+| 2 | Timed out. Either --timeout passed, or --progress-timeout seconds went by with no change. |
 | 3 | Could not run. The resource was not found, `kubectl` is missing, or the arguments are wrong. With `--file` and `--helm` also: the file has nothing to wait for, or a named object does not exist. |
 
 ## What it can explain

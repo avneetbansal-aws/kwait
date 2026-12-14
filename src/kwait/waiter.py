@@ -288,6 +288,7 @@ def wait(
     llm_probe: Callable = llm_probe_default,
     forward_factory: Callable = PortForward,
     context: Optional[str] = None,
+    progress_timeout: float = 0.0,
 ) -> Result:
     forward_holder: list = []
     if hasattr(kube, "set_deadline"):
@@ -313,6 +314,7 @@ def wait(
             context,
             forward_holder,
             settle,
+            progress_timeout,
         )
     finally:
         if hasattr(kube, "set_deadline"):
@@ -345,6 +347,7 @@ def _wait(
     context,
     forward_holder,
     settle,
+    progress_timeout=0.0,
 ) -> Result:
     llm_report = LlmReport() if llm else None
     llm_causes: list = []
@@ -486,8 +489,13 @@ def _wait(
                 diagnosed_key = key
                 report(clean(f"No change for {int(idle)}s. " + format_causes(causes)))
 
-        if clock() - start >= timeout:
+        no_progress = progress_timeout > 0 and clock() - last_change >= progress_timeout
+        if clock() - start >= timeout or no_progress:
             result.outcome, result.exit_code = "timeout", EXIT_TIMEOUT
+            if no_progress and clock() - start < timeout:
+                result.summary = clean(
+                    f"{summary}, no change for {int(idle)}s, --progress-timeout {progress_timeout:g}"
+                )
             # Between restarts a pod can be in a state where no rule matches, or the deadline can cut the last
             # look short. A cause printed during the wait is then still the best explanation.
             hits = getattr(kube, "deadline_hits", 0)
@@ -498,5 +506,4 @@ def _wait(
                 result.causes = [flapping_cause(flips)]
             result.elapsed = clock() - start
             return result
-
         sleep(max(0.0, min(interval, timeout - (clock() - start))))

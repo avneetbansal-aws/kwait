@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Optional
 
 from .kube import Kube, KubectlError
@@ -32,6 +33,7 @@ RANK = {
     "unschedulable": 39,
     "probe-failing": 40,
     "readiness-gate": 45,
+    "pod-terminating": 55,
     "no-endpoints": 50,
     "condition-false": 60,
     "progress-deadline": 80,
@@ -701,10 +703,47 @@ def endpoint_problems(kube: Kube, obj: dict, ns: str) -> list:
     return problems
 
 
+def _parse_time(text) -> Optional[datetime]:
+    if not isinstance(text, str):
+        return None
+    try:
+        return datetime.fromisoformat(text.replace("Z", "+00:00")).astimezone(timezone.utc)
+    except ValueError:
+        return None
+
+
+def _terminating_causes(pod: dict, now: datetime) -> list:
+    """A pod with a deletionTimestamp is shutting down. The rollout may wait for it with no count changing.
+
+    The API sets deletionTimestamp to the moment the grace period ends and deletionGracePeriodSeconds to its length.
+    """
+    meta = section(pod, "metadata")
+    ends = _parse_time(meta.get("deletionTimestamp"))
+    if ends is None:
+        return []
+    grace = meta.get("deletionGracePeriodSeconds")
+    if not isinstance(grace, (int, float)):
+        grace = section(pod, "spec").get("terminationGracePeriodSeconds", 30)
+    grace = int(grace) if isinstance(grace, (int, float)) else 30
+    seconds = max(0, int((now - ends).total_seconds()) + grace)
+    evidence = "the pod is shutting down and the rollout cannot go on until it is gone"
+    if seconds > grace:
+        evidence = "the pod is still running after its grace period, the kubelet is expected to stop it any moment"
+    name = _name(pod)
+    title = f"Waiting for pod {name} to terminate (grace period {grace} s, terminating for {seconds} s)"
+    return [Cause("pod-terminating", title, evidence, [name])]
+
+
 def diagnose(
-    kube: Kube, obj: dict, namespace: str, check_endpoints: bool = False, pods_ready: Optional[bool] = None
+    kube: Kube,
+    obj: dict,
+    namespace: str,
+    check_endpoints: bool = False,
+    pods_ready: Optional[bool] = None,
+    now: Optional[datetime] = None,
 ) -> list:
     """Return causes, most likely first."""
+    now = now or datetime.now(timezone.utc)
     kind = obj.get("kind")
     kind = kind if isinstance(kind, str) else ""
     name = _name(obj)
@@ -735,6 +774,9 @@ def diagnose(
             )
     for pod in pods:
         if section(pod, "status").get("phase") in ("Succeeded",):
+            continue
+        if section(pod, "metadata").get("deletionTimestamp"):
+            causes += _terminating_causes(pod, now)
             continue
         causes += _scheduling_causes(pod, kube, namespace)
         found = _container_causes(pod, events)
