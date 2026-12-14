@@ -27,7 +27,7 @@ def test_dynamic_ids_unique_and_not_in_default_set():
 
 
 def test_default_scenario_list_unchanged():
-    assert len(SCENARIOS) == 39
+    assert len(SCENARIOS) == 40
 
 
 def test_file_scenarios_say_which_outcome_each_resource_should_have():

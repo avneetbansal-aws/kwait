@@ -2,6 +2,9 @@
 
 All notable changes are listed here. The format follows Keep a Changelog and the project uses Semantic Versioning. Before 1.0, explanation wording and JSON fields may change in a minor version. Exit codes 0 to 3 are the stable interface.
 
+## 0.2.1 - unreleased
+### Added
+- A unit test and a kind scenario (schedule-and-probe) for a rollout where one pod cannot be scheduled because of required pod anti-affinity and another pod runs but fails its readiness probe. The scheduling cause ranks first and the probe failure is listed after it. The ranking needed no change.
 ## 0.2.0 - 2026-12-14
 ### Changed
 - The image pull Evidence line names the container, the image and a short reason (not found, unauthorized, manifest unknown, pull rate limit, invalid image name, registry unreachable). The full kubelet text is kept in a new `detail` field of the cause in the JSON result.

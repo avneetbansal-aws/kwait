@@ -491,6 +491,28 @@ spec:
         expect_also=["crash-loop"],
     ),
     dict(
+        id="schedule-and-probe",
+        title="Two replicas with required pod anti-affinity on one node, and a readiness probe that always fails",
+        kind="pod",
+        manifest=deployment(
+            "web",
+            replicas=2,
+            extra_pod="""      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector: {matchLabels: {app: web}}
+            topologyKey: kubernetes.io/hostname
+""",
+            extra_container="""        readinessProbe: {httpGet: {path: /does-not-exist, port: 80}, periodSeconds: 2}
+""",
+        ),
+        resource="deployment/web",
+        timeout=60,
+        expect_exit=2,
+        expect_cause="affinity",
+        expect_also=["probe-failing"],
+    ),
+    dict(
         id="rbac-no-events",
         title="Read-only identity that cannot read events, bad image",
         kind="rbac",
