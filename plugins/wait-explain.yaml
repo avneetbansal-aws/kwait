@@ -3,7 +3,7 @@ kind: Plugin
 metadata:
   name: wait-explain
 spec:
-  version: v0.2.0
+  version: v0.2.1
   homepage: https://github.com/avneetbansal-aws/kwait
   shortDescription: Wait for a resource and explain why it is not ready
   description: |
@@ -16,6 +16,6 @@ spec:
   - selector:
       matchExpressions:
       - {key: os, operator: In, values: [darwin, linux]}
-    uri: https://github.com/avneetbansal-aws/kwait/releases/download/v0.2.0/wait-explain-0.2.0-unix.tar.gz
-    sha256: 00c4236fbbd3ee7f9e8574463c7406bb891a843e97a7e4e8058a9bc26ad13383
+    uri: https://github.com/avneetbansal-aws/kwait/releases/download/v0.2.1/wait-explain-0.2.1-unix.tar.gz
+    sha256: 9c894c5cd1ce6104cc6a2d21556401e6f69e3b294f8b462bbe6b798234255a98
     bin: kubectl-wait-explain
