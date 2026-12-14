@@ -51,6 +51,8 @@ pip install kwait
 
 kwait is on [PyPI](https://pypi.org/project/kwait/). Python 3.10 or newer and `kubectl` on the PATH are required. To install from a clone of this repository instead, run `pip install .`. The files on each [GitHub release](https://github.com/avneetbansal-aws/kwait/releases) carry signed build provenance and an SBOM, and [RELEASING.md](RELEASING.md#verifying-a-download) describes how to verify a download.
 
+On Linux and macOS, kwait also installs as a kubectl plugin through krew from the index in this repository, with Python 3.10 or newer as `python3` on the PATH: `kubectl krew index add kwait https://github.com/avneetbansal-aws/kwait.git`, then `kubectl krew install kwait/wait-explain`, then `kubectl wait-explain --version`.
+
 ## Use
 
 ```

@@ -70,6 +70,14 @@ gh attestation verify kwait.pyz --repo avneetbansal-aws/kwait
 python3 kwait.pyz deployment/web -n shop --fail-fast
 ```
 
+As a kubectl plugin through krew. This path is tested on Linux, and the same archive installs on macOS. krew has no usable entry point for Windows here, so on Windows use pip, pipx or kwait.pyz. Python 3.10 or newer must be on the PATH as `python3`.
+
+```
+kubectl krew index add kwait https://github.com/avneetbansal-aws/kwait.git
+kubectl krew install kwait/wait-explain
+kubectl wait-explain deployment/web -n shop --fail-fast
+```
+
 ## Roll out safely
 
 1. Run `kwait ... || true` for a week. Read the explanations next to real failures.
