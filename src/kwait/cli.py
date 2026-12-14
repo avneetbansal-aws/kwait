@@ -11,6 +11,7 @@ from typing import Optional
 from . import __version__
 from .kube import Kube
 from .llm import LlmConfig, sends_key_in_clear
+from .preflight import preflight
 from .sanitize import clean
 from .summary import append as write_summary
 from .waiter import EXIT_ERROR, format_causes, wait
@@ -44,6 +45,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--endpoints", action="store_true", help="also require ready Service endpoints")
     p.add_argument("--fail-fast", action="store_true", help="stop at once on causes that do not clear by themselves")
+    p.add_argument(
+        "--preflight",
+        action="store_true",
+        help="do not wait: check whether the pods can be placed, given the extended resources they request "
+        "(for example nvidia.com/gpu), the nodes and the Karpenter NodePools",
+    )
     p.add_argument("--json", action="store_true", help="print one JSON result on stdout; progress goes to stderr")
     g = p.add_argument_group(
         "LLM readiness",
@@ -117,6 +124,12 @@ def main(argv: Optional[list] = None, kube: Optional[Kube] = None) -> int:
             api=args.llm_api,
             timeout=args.llm_timeout,
         )
+    if args.preflight and llm:
+        print(
+            "kwait: --preflight does not wait, so it cannot be combined with --llm-url or --llm-service",
+            file=sys.stderr,
+        )
+        return EXIT_ERROR
     kube = kube or Kube(context=args.context)
     out = sys.stderr if args.json else sys.stdout
 
@@ -125,6 +138,19 @@ def main(argv: Optional[list] = None, kube: Optional[Kube] = None) -> int:
 
     context = args.context or kube.current_context()
     say(f"Context: {context or 'unknown'}")
+    if args.preflight:
+        result = preflight(kube, resource, args.namespace)
+        result.context = context
+        if args.json:
+            print(json.dumps(result.as_dict(), indent=2))
+        elif result.outcome == "error":
+            print(clean(f"kwait: {result.summary}"), file=sys.stderr)
+        elif result.outcome == "placeable":
+            say(f"{result.kind.lower()}/{result.name}: {result.summary}")
+        else:
+            say(f"Failed: {result.kind.lower()}/{result.name} ({result.summary})")
+            say(format_causes(result.causes))
+        return result.exit_code
 
     result = wait(
         kube,

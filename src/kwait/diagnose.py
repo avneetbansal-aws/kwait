@@ -24,6 +24,7 @@ RANK = {
     "config-error": 21,
     "oom-killed": 22,
     "crash-loop": 25,
+    "resource-unobtainable": 28,
     "insufficient-resources": 30,
     "taints": 31,
     "affinity": 32,
@@ -139,6 +140,8 @@ def _scheduling_causes(pod: dict, kube: Kube, ns: str) -> list:
         causes.append(cause)
     if not causes:
         causes.append(Cause("unschedulable", "The scheduler cannot place the pod", _clip(message), [name]))
+    if any(c.code == "insufficient-resources" and c.rank_override is not None for c in causes):
+        causes += _unobtainable_resource(kube, pod, ns)  # an extended resource such as nvidia.com/gpu
     taints = [c for c in causes if c.code == "taints"]
     no_nodes = "no nodes available" in message.lower() or bool(re.match(r"\s*0/0 nodes", message))
     # With no nodes at all (node pools scaled to zero), the pod waits for Karpenter to create a node. When no
@@ -198,6 +201,14 @@ def _scheduling_causes(pod: dict, kube: Kube, ns: str) -> list:
                     )
                     break
     return causes
+
+
+def _unobtainable_resource(kube: Kube, pod: dict, ns: str) -> list:
+    """An extended resource that no node has and no NodePool can create: the pod waits forever."""
+    from .preflight import check_pod  # imported here because preflight builds on this module
+
+    verdicts = check_pod(kube, pod, ns) or []
+    return [v.cause for v in verdicts if v.state == "unobtainable" and v.cause]
 
 
 SET_OPERATORS = {"In": "in", "NotIn": "notin"}

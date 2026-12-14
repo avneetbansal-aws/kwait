@@ -25,6 +25,7 @@ TERMINAL_CODES = {
     "policy-denied",
     "pod-security",
     "oom-killed",
+    "resource-unobtainable",
 }
 
 

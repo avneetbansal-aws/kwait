@@ -1,4 +1,4 @@
-# Changelog
+﻿# Changelog
 
 All notable changes are listed here. The format follows Keep a Changelog and the project uses Semantic Versioning. Before 1.0, explanation wording and JSON fields may change in a minor version. Exit codes 0 to 3 are the stable interface.
 
@@ -10,6 +10,8 @@ All notable changes are listed here. The format follows Keep a Changelog and the
 - The API key is also redacted in URL-encoded form. A key shorter than 8 characters is redacted only as a whole token.
 - A test shows that `--llm-service` with `--api-key-env` is not refused.
 - `.gitleaks.toml` allows the made-up test key in `tests/test_llm_key.py`. `gitleaks git --log-opts=--all` reports no findings.
+- `--preflight` checks whether the pods of a workload can be placed, from the extended resources they request (for example `nvidia.com/gpu`), the nodes, the Karpenter NodePools and the scheduler and Karpenter events. It runs only `kubectl get`, does not wait, and exits 0 or 1 with the cause. The rule for a NodePool that can create a node, and its limits, are in the README.
+- `--fail-fast` stops with exit 1 and the cause `resource-unobtainable` when a pod requests an extended resource that no node has and no NodePool can create. Before, kwait named the cause and waited for the full timeout.
 
 ## 0.1.4 - 2026-12-13
 

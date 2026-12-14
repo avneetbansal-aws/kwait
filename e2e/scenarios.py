@@ -284,6 +284,41 @@ SCENARIOS = [
         expect_exit=2,
         expect_cause="insufficient-resources",
     ),
+    # Expected before the first run (0.2.0 GPU preflight). kind has no GPU node and no Karpenter, so the cause comes
+    # from the node check alone: no node has nvidia.com/gpu allocatable and there is no NodePool to create one.
+    # --preflight must answer from the pods or the template without waiting and exit 1 with resource-unobtainable.
+    # --fail-fast must stop on the same cause once the scheduler marks the pod Unschedulable and exit 1, not 2.
+    # On kwait 0.1.4 neither option exists for this (--preflight is rejected, --fail-fast waits for the timeout, exit 2).
+    dict(
+        id="gpu-preflight",
+        title="Pod requests 1 nvidia.com/gpu, no node has a GPU and there is no Karpenter, with --preflight",
+        kind="scheduling",
+        manifest=deployment(
+            "web",
+            extra_container="""        resources: {limits: {nvidia.com/gpu: 1}}
+""",
+        ),
+        resource="deployment/web",
+        args=["--preflight"],
+        timeout=45,
+        expect_exit=1,
+        expect_cause="resource-unobtainable",
+    ),
+    dict(
+        id="gpu-fail-fast",
+        title="Pod requests 1 nvidia.com/gpu, no node has a GPU and there is no Karpenter, with --fail-fast",
+        kind="scheduling",
+        manifest=deployment(
+            "web",
+            extra_container="""        resources: {limits: {nvidia.com/gpu: 1}}
+""",
+        ),
+        resource="deployment/web",
+        args=["--fail-fast"],
+        timeout=90,
+        expect_exit=1,
+        expect_cause="resource-unobtainable",
+    ),
     dict(
         id="taint",
         title="Every node has a taint the pod does not tolerate",

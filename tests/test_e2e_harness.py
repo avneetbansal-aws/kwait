@@ -26,4 +26,4 @@ def test_dynamic_ids_unique_and_not_in_default_set():
 
 
 def test_default_scenario_list_unchanged():
-    assert len(SCENARIOS) == 35
+    assert len(SCENARIOS) == 37

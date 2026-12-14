@@ -75,8 +75,28 @@ The progress line is printed again only when the state changes. If nothing chang
 | `--settle` | Seconds the resource must stay ready with no container restarts before kwait reports ready. Default 10. The resource's `minReadySeconds` is used when it is larger. 0 turns the check off. |
 | `--endpoints` | Also require at least one ready endpoint for every Service that selects the pods. |
 | `--fail-fast` | Stop at once when the cause will not clear by itself (image pull, configuration error, quota, webhook denial, out of memory). |
+| `--preflight` | Do not wait. Check whether the pods can be placed, given the extended resources they request (for example `nvidia.com/gpu`), the nodes and the Karpenter NodePools. See [Preflight for extended resources](#preflight-for-extended-resources). |
 | `--json` | Print one JSON result on stdout. Progress goes to stderr. |
 
+## Preflight for extended resources
+
+`kwait deploy/web --preflight` answers one question without waiting: can the pod be placed? It reads the extended resources the pod requests (any resource name that is not cpu, memory, ephemeral-storage or hugepages, for example `nvidia.com/gpu`), the nodes' allocatable values, taints and cordon state, the pods already running on each node, the Karpenter NodePools, and the events of the pending pods. It uses the pods that are waiting for a node, or the pod template when no pod exists yet, and it only runs `kubectl get`.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | A node has the resource free and the pod can use it (selector and taints), or a NodePool can create a node with it. Also 0 when the pod requests no extended resource, or when every pod is already on a node. |
+| 1 | No node has the resource free and no NodePool can create one. The cause names the nodes checked and, for each NodePool, the instance categories it allows and why it was refused. |
+| 3 | kwait cannot decide: the nodes cannot be read, the NodePools cannot be read for a reason other than Karpenter being absent, or the resource is one kwait has no rule for. |
+
+The rule for "a NodePool can create one". A NodePool is refused when the pod does not tolerate its taints, when the pod's node selector or required affinity cannot be met by the nodes it creates, or when its `limits` for the resource are used up (limits are read from `spec.limits` and `status.resources`). It is also refused when its requirements exclude every instance type that has the resource. For `nvidia.com/gpu` on AWS that means one of these: `karpenter.k8s.aws/instance-category` is `In` a list without `g` or `p`, or `NotIn` a list with both; `karpenter.k8s.aws/instance-family` or an instance type requirement lists only types that are not in the g, gr or p families; `karpenter.k8s.aws/instance-gpu-count` is `DoesNotExist` or `In` values below the request, or another `instance-gpu-*` requirement is `DoesNotExist`. A NodePool that passes these checks is counted as able to create a node. That includes a NodePool that never mentions GPUs: Karpenter chooses among the instance types that fit the pod, and on AWS those include GPU types. This is a reading of the requirements, not a promise. kwait does not read the EC2NodeClass, instance availability, quotas or the cloud account, so a NodePool counted as able can still fail to get a GPU node. The rule exists for `nvidia.com/gpu`, `aws.amazon.com/neuron` and `aws.amazon.com/neuroncore` (categories `inf` and `trn`). For any other resource name, a NodePool that is not refused by taints, selector or limits gives exit 3.
+
+When Karpenter has put a `no instance type` message on the pending pod and the message names the resource or says no instance type has enough resources, kwait treats it as evidence that no node can be created and exits 1, even when the requirements look permissive.
+
+Without Karpenter (the NodePool resource does not exist), the answer comes from the nodes alone and the cause says so. Other autoscalers, such as Cluster Autoscaler node groups scaled to zero, are not checked. A node that has the resource but has all of it in use gives exit 1 with the cause `insufficient-resources`, because the pod may place once the holder ends. Free capacity is the node's allocatable value minus the requests of the pods on it, counted from every namespace. When pods cannot be listed, nothing counts as used. Several pending pods are not summed: each pod is checked on its own.
+
+`--fail-fast` uses the same check. When the scheduler reports `Insufficient` for an extended resource and the check finds no node with it and no NodePool that can create one, kwait stops with exit 1 and the cause `resource-unobtainable`. A resource that is only in use does not stop the wait. In the wait loop this happens after the scheduler has marked the pod unschedulable, so it is later than `--preflight`.
+
+What was tested. The unit tests use hand-written objects, including 2 nodes without GPUs and a NodePool that allows only the categories c, m and r. The kind end-to-end scenarios `gpu-preflight` and `gpu-fail-fast` run a pod that requests one `nvidia.com/gpu` on a cluster with no GPU node and no Karpenter, so only the node check is exercised there. The NodePool rule has not been run against a real Karpenter cluster.
 ## Waiting for a real completion (LLM servers)
 
 A Pod of an LLM server can be Ready long before the server can answer. The usual probes check that the process runs or that `/v1/models` answers. Neither proves that a completion works. Public reports describe the gap: the vLLM `/health` route answers 200 once the API server is up, before the model is ready ([vllm-project/vllm#6073](https://github.com/vllm-project/vllm/issues/6073)), and keeps answering 200 after a GPU fault that makes inference impossible ([vllm-project/vllm#36960](https://github.com/vllm-project/vllm/issues/36960)). The llm-d documentation says the same and recommends `/v1/models` for probes ([llm-d readiness probes](https://llm-d.ai/docs/0.8/operations/readiness-probes)).
@@ -109,7 +129,7 @@ Known problem with vLLM on Kubernetes: a Service named `vllm` makes Kubernetes i
 | Code | Meaning |
 | --- | --- |
 | 0 | Ready. |
-| 1 | Failed. The resource reported a failure, or `--fail-fast` found a cause that will not clear. |
+| 1 | Failed. The resource reported a failure, or `--fail-fast` found a cause that will not clear. With `--preflight`, the pods cannot be placed. |
 | 2 | Timed out. |
 | 3 | Could not run. The resource was not found, `kubectl` is missing, or the arguments are wrong. |
 
@@ -132,7 +152,7 @@ When several causes apply, the most likely one prints first. Errors that stop po
 
 kwait runs `kubectl get` with the current context. The minimal read-only permissions that work are `get` and `list` on `deployments`, `replicasets`, `pods` and `events` in the namespace that is waited on. Without `events`, an image pull cause is still found. Without `pods`, kwait falls back to "No known cause found".
 
-Optional reads, each skipped when denied, add checks. `get` on `nodes` and on `nodepools.karpenter.sh` serves the scheduling checks. `get` on `persistentvolumeclaims` and on `storageclasses` serves the unbound volume check. With `--endpoints`, `get` on `services` and `endpointslices` is added. To wait for another kind, the identity needs `get` on that kind.
+Optional reads, each skipped when denied, add checks. `--preflight` and the extended resource check also read `pods` in all namespaces. `get` on `nodes` and on `nodepools.karpenter.sh` serves the scheduling checks. `get` on `persistentvolumeclaims` and on `storageclasses` serves the unbound volume check. With `--endpoints`, `get` on `services` and `endpointslices` is added. To wait for another kind, the identity needs `get` on that kind.
 
 `--llm-service` starts `kubectl port-forward svc/NAME`, which needs `create` on `pods/portforward`. Because kubectl resolves a Service target to a pod, it also needs `get` on `services` and `get` and `list` on `pods`. That list comes from how kubectl works and has not been tested with a limited identity. `--llm-url` sends the API key to the address given and refuses plain `http` with a key unless the host is loopback. See `SECURITY.md`.
 ## What it does not do
