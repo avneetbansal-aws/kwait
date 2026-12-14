@@ -1,0 +1,126 @@
+name: distribution-test
+# Throwaway checks for the Action and the container image on a kind cluster.
+on:
+  workflow_dispatch:
+  push:
+    branches: [distribution-0.2.0]
+    paths:
+      - ".github/workflows/distribution-test.yml"
+      - "action.yml"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "src/**"
+permissions: {}
+jobs:
+  action:
+    name: Action on kind
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          version: v0.31.0
+          cluster_name: kwait
+      - name: Apply the good Deployment
+        run: |
+          kubectl create namespace demo
+          kubectl apply -n demo -f examples/deploy.yaml
+      - name: Good Deployment, expect success
+        id: good
+        uses: ./
+        with:
+          resource: deployment/web
+          namespace: demo
+          timeout: "180"
+      - name: Show the good result
+        env:
+          RESULT: ${{ steps.good.outputs.result }}
+        run: cat "$RESULT"
+      - name: Break the Deployment with a bad image tag
+        run: kubectl set image -n demo deployment/web '*=public.ecr.aws/nginx/nginx:no-such-tag'
+      - name: Broken Deployment, expect the step to fail
+        id: bad
+        continue-on-error: true
+        uses: ./
+        with:
+          resource: deployment/web
+          namespace: demo
+          timeout: "90"
+          fail-fast: "true"
+      - name: Hostile resource input, expect failure and no command run
+        id: inj
+        continue-on-error: true
+        uses: ./
+        with:
+          resource: "deployment/web; touch /tmp/pwned #"
+          namespace: demo
+          timeout: "20"
+      - name: Hostile package input, expect refusal
+        id: pkg
+        continue-on-error: true
+        uses: ./
+        with:
+          resource: deployment/web
+          namespace: demo
+          package: "--index-url=http://127.0.0.1:1/ kwait"
+      - name: Assert the outcomes
+        env:
+          GOOD: ${{ steps.good.outcome }}
+          BAD: ${{ steps.bad.outcome }}
+          BAD_RESULT: ${{ steps.bad.outputs.result }}
+          INJ: ${{ steps.inj.outcome }}
+          PKG: ${{ steps.pkg.outcome }}
+        run: |
+          echo "good=$GOOD bad=$BAD inj=$INJ pkg=$PKG"
+          echo "--- result file of the broken run"
+          cat "$BAD_RESULT"
+          [ "$GOOD" = "success" ]
+          [ "$BAD" = "failure" ]
+          [ "$INJ" = "failure" ]
+          [ "$PKG" = "failure" ]
+          [ ! -e /tmp/pwned ]
+          grep -qi "image" "$BAD_RESULT"
+  image:
+    name: Image on kind
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker build -t kwait:test .
+      - name: Inspect the image
+        run: |
+          docker images kwait:test --format 'size {{.Size}}'
+          docker run --rm kwait:test --version
+          docker run --rm --entrypoint id kwait:test
+          docker run --rm --entrypoint kubectl kwait:test version --client
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          version: v0.31.0
+          cluster_name: kwait
+      - name: Wait for a Deployment from inside the container
+        run: |
+          kubectl create namespace demo
+          kubectl apply -n demo -f examples/deploy.yaml
+          cp "$HOME/.kube/config" "$RUNNER_TEMP/kubeconfig"
+          chmod 644 "$RUNNER_TEMP/kubeconfig"
+          docker run --rm --network host \
+            -v "$RUNNER_TEMP/kubeconfig:/home/kwait/.kube/config:ro" \
+            kwait:test deployment/web -n demo --timeout 180
+      - name: Broken Deployment from inside the container, expect exit 1
+        run: |
+          kubectl set image -n demo deployment/web '*=public.ecr.aws/nginx/nginx:no-such-tag'
+          set +e
+          docker run --rm --network host \
+            -v "$RUNNER_TEMP/kubeconfig:/home/kwait/.kube/config:ro" \
+            kwait:test deployment/web -n demo --timeout 90 --fail-fast
+          code=$?
+          echo "exit code $code"
+          [ "$code" = "1" ]

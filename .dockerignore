@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+.worktrees
+.agents
+docs
+e2e
+examples
+fuzz
+tests
+dist
+build
+*.egg-info
+**/__pycache__

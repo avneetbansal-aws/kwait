@@ -30,9 +30,9 @@ inputs:
     required: false
     default: "false"
   package:
-    description: pip requirement to install. Pin a version for repeatable runs.
+    description: pip requirement to install instead of the kwait copy that ships with the action ref, for example kwait==0.1.4. Leave empty to install the version that matches the ref in uses.
     required: false
-    default: kwait==0.1.4
+    default: ""
 
 outputs:
   result:
@@ -46,11 +46,14 @@ runs:
       shell: bash
       env:
         KWAIT_PACKAGE: ${{ inputs.package }}
+        KWAIT_ACTION_PATH: ${{ github.action_path }}
       run: |
         set -euo pipefail
         command -v kubectl >/dev/null || { echo "kubectl is not on the PATH" >&2; exit 3; }
-        python3 -m pip install --user --quiet "$KWAIT_PACKAGE"
-        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        case "${KWAIT_PACKAGE}" in -*) echo "The package input must not start with a dash" >&2; exit 3 ;; esac
+        python3 -m venv "$RUNNER_TEMP/kwait-venv"
+        "$RUNNER_TEMP/kwait-venv/bin/python" -m pip install --quiet "${KWAIT_PACKAGE:-$KWAIT_ACTION_PATH}"
+        echo "$RUNNER_TEMP/kwait-venv/bin" >> "$GITHUB_PATH"
 
     - name: Wait
       id: run
@@ -64,7 +67,7 @@ runs:
         KWAIT_ENDPOINTS: ${{ inputs.endpoints }}
       run: |
         set -uo pipefail
-        export PATH="$HOME/.local/bin:$PATH"
+        export PATH="$RUNNER_TEMP/kwait-venv/bin:$PATH"
         args=("$KWAIT_RESOURCE" -n "$KWAIT_NAMESPACE" --timeout "$KWAIT_TIMEOUT" --json)
         [ -n "$KWAIT_CONTEXT" ] && args+=(--context "$KWAIT_CONTEXT")
         [ "$KWAIT_FAIL_FAST" = "true" ] && args+=(--fail-fast)
