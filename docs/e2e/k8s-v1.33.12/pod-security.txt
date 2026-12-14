@@ -3,9 +3,10 @@
 # actual:   exit 2, first cause pod-security
 
 ## progress and explanations (stderr)
+Context: kind-kwait
 [0s] deployment/web: 0/1 available, 0 updated
 No change for 10s. Most likely cause: Pod Security Admission rejected the pod
-  Evidence: pods "web-5ff6868874-mvlqc" is forbidden: violates PodSecurity "restricted:latest": privileged (container "app" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container "app" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (co...
+  Evidence: pods "web-5ff6868874-8nw5h" is forbidden: violates PodSecurity "restricted:latest": privileged (container "app" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container "app" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (co...
 
 ## result (stdout)
 {
@@ -14,13 +15,14 @@ No change for 10s. Most likely cause: Pod Security Admission rejected the pod
   "kind": "Deployment",
   "name": "web",
   "namespace": "kw-pod-security",
+  "context": "kind-kwait",
   "summary": "0/1 available, 0 updated",
   "elapsed_seconds": 60.2,
   "causes": [
     {
       "code": "pod-security",
       "title": "Pod Security Admission rejected the pod",
-      "evidence": "pods \"web-5ff6868874-mvlqc\" is forbidden: violates PodSecurity \"restricted:latest\": privileged (container \"app\" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container \"app\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (co...",
+      "evidence": "pods \"web-5ff6868874-8nw5h\" is forbidden: violates PodSecurity \"restricted:latest\": privileged (container \"app\" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container \"app\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (co...",
       "pods": []
     }
   ]

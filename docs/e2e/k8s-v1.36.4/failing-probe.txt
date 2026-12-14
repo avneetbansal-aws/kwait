@@ -3,6 +3,7 @@
 # actual:   exit 2, first cause probe-failing
 
 ## progress and explanations (stderr)
+Context: kind-kwait
 [0s] deployment/web: 0/1 available, 1 updated
 No change for 10s. Most likely cause: The readiness probe is failing [1 pod]
   Evidence: container "app" (HTTP GET /nope on port 80): Readiness probe failed: HTTP probe failed with statuscode: 404
@@ -14,6 +15,7 @@ No change for 10s. Most likely cause: The readiness probe is failing [1 pod]
   "kind": "Deployment",
   "name": "web",
   "namespace": "kw-failing-probe",
+  "context": "kind-kwait",
   "summary": "0/1 available, 1 updated",
   "elapsed_seconds": 60.1,
   "causes": [
@@ -22,7 +24,7 @@ No change for 10s. Most likely cause: The readiness probe is failing [1 pod]
       "title": "The readiness probe is failing",
       "evidence": "container \"app\" (HTTP GET /nope on port 80): Readiness probe failed: HTTP probe failed with statuscode: 404",
       "pods": [
-        "web-677df8ddd7-sv8vc"
+        "web-677df8ddd7-ms5dx"
       ]
     }
   ]

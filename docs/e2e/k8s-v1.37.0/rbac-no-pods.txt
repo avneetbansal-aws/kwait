@@ -3,6 +3,7 @@
 # actual:   exit 2, first cause None
 
 ## progress and explanations (stderr)
+Context: limited
 [0s] deployment/web: 0/1 available, 1 updated
 No change for 10s. No known cause found. Run kubectl describe on the resource and its pods for more detail.
 
@@ -13,8 +14,9 @@ No change for 10s. No known cause found. Run kubectl describe on the resource an
   "kind": "Deployment",
   "name": "web",
   "namespace": "kw-rbac-no-pods",
+  "context": "limited",
   "summary": "0/1 available, 1 updated",
-  "elapsed_seconds": 30.2,
+  "elapsed_seconds": 30.1,
   "causes": []
 }
 

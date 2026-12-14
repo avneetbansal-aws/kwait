@@ -3,6 +3,7 @@
 # actual:   exit 2, first cause crash-loop
 
 ## progress and explanations (stderr)
+Context: kind-kwait
 [0s] deployment/web: 0/1 available, 1 updated
 [2s] deployment/web: 1/1 available, 1 updated, checking that it stays ready for 10s
 [4s] deployment/web: 0/1 available, 1 updated
@@ -16,6 +17,7 @@ No change for 10s. Most likely cause: The container keeps crashing [1 pod]
   "kind": "Deployment",
   "name": "web",
   "namespace": "kw-crash-loop-r2",
+  "context": "kind-kwait",
   "summary": "0/1 available, 1 updated",
   "elapsed_seconds": 90.1,
   "causes": [
@@ -24,7 +26,7 @@ No change for 10s. Most likely cause: The container keeps crashing [1 pod]
       "title": "The container keeps crashing",
       "evidence": "container \"app\" last exit: Error (exit code 1), restarts 3",
       "pods": [
-        "web-857994fcb7-zqxrd"
+        "web-857994fcb7-lwgmm"
       ]
     }
   ]

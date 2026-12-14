@@ -3,6 +3,7 @@
 # actual:   exit 1, first cause job-failed
 
 ## progress and explanations (stderr)
+Context: kind-kwait
 [0s] job/task: 0/1 succeeded, 1 active
 [4s] job/task: job failed
 
@@ -13,6 +14,7 @@
   "kind": "Job",
   "name": "task",
   "namespace": "kw-job-failure",
+  "context": "kind-kwait",
   "summary": "job failed",
   "elapsed_seconds": 4.1,
   "causes": [

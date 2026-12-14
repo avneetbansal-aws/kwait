@@ -1,0 +1,46 @@
+# Manifest file names a Deployment that does not exist, with --file
+# expected: exit 3, first cause None
+# actual:   exit 3, first cause None
+
+## progress and explanations (stderr)
+Context: kind-kwait
+[0s] deployments.apps/ghost: not found
+[0s] deployment/web: 0/1 available, 1 updated
+[2s] deployment/web: 1/1 available, 1 updated, checking that it stays ready for 10s
+[12s] deployment/web: 1/1 available, 1 updated
+
+## result (stdout)
+{
+  "outcome": "error",
+  "exit_code": 3,
+  "context": "kind-kwait",
+  "summary": "1 of 2 resources ready; not ready: deployments.apps/ghost",
+  "elapsed_seconds": 12.7,
+  "resources": [
+    {
+      "outcome": "ready",
+      "exit_code": 0,
+      "kind": "Deployment",
+      "name": "web",
+      "namespace": "kw-file-missing-resource",
+      "context": "",
+      "summary": "1/1 available, 1 updated",
+      "elapsed_seconds": 12.7,
+      "causes": []
+    },
+    {
+      "outcome": "error",
+      "exit_code": 3,
+      "kind": "deployments.apps",
+      "name": "ghost",
+      "namespace": "kw-file-missing-resource",
+      "context": "",
+      "summary": "deployments.apps/ghost not found",
+      "elapsed_seconds": 0.0,
+      "causes": []
+    }
+  ],
+  "skipped": []
+}
+
+

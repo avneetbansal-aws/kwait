@@ -3,6 +3,7 @@
 # actual:   exit 0, first cause None
 
 ## progress and explanations (stderr)
+Context: kind-kwait
 [0s] deployment/web: 0/2 available, 2 updated
 [2s] deployment/web: 2/2 available, 2 updated, checking that it stays ready for 10s
 [12s] deployment/web: 2/2 available, 2 updated
@@ -14,6 +15,7 @@
   "kind": "Deployment",
   "name": "web",
   "namespace": "kw-endpoints-present",
+  "context": "kind-kwait",
   "summary": "2/2 available, 2 updated",
   "elapsed_seconds": 12.9,
   "causes": []

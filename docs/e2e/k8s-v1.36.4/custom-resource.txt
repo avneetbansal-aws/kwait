@@ -3,6 +3,7 @@
 # actual:   exit 2, first cause condition-false
 
 ## progress and explanations (stderr)
+Context: kind-kwait
 [0s] certificate/site: Ready=False (DoesNotExist)
 No change for 10s. Most likely cause: The Ready condition is False (DoesNotExist)
   Evidence: Issuing certificate as Secret does not exist
@@ -14,6 +15,7 @@ No change for 10s. Most likely cause: The Ready condition is False (DoesNotExist
   "kind": "Certificate",
   "name": "site",
   "namespace": "kw-custom-resource",
+  "context": "kind-kwait",
   "summary": "Ready=False (DoesNotExist)",
   "elapsed_seconds": 45.1,
   "causes": [

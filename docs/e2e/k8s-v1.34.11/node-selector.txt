@@ -3,6 +3,7 @@
 # actual:   exit 2, first cause affinity
 
 ## progress and explanations (stderr)
+Context: kind-kwait
 [0s] deployment/web: 0/1 available, 1 updated
 No change for 10s. Most likely cause: The node selector or affinity matches no available node [1 pod]
   Evidence: 0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector
@@ -14,15 +15,16 @@ No change for 10s. Most likely cause: The node selector or affinity matches no a
   "kind": "Deployment",
   "name": "web",
   "namespace": "kw-node-selector",
+  "context": "kind-kwait",
   "summary": "0/1 available, 1 updated",
-  "elapsed_seconds": 47.3,
+  "elapsed_seconds": 45.2,
   "causes": [
     {
       "code": "affinity",
       "title": "The node selector or affinity matches no available node",
       "evidence": "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector",
       "pods": [
-        "web-789ffc5b77-nk88w"
+        "web-789ffc5b77-gpp2p"
       ]
     }
   ]

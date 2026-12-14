@@ -3,6 +3,7 @@
 # actual:   exit 3, first cause None
 
 ## progress and explanations (stderr)
+Context: unknown
 
 ## result (stdout)
 {
@@ -11,6 +12,7 @@
   "kind": "",
   "name": "",
   "namespace": "kw-kubectl-missing",
+  "context": "",
   "summary": "kubectl was not found on PATH",
   "elapsed_seconds": 0.0,
   "causes": []

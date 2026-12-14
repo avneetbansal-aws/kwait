@@ -5,7 +5,7 @@ This page holds the recorded test results for kwait. The README links here. Scen
 **How it was tested.** Every scenario below was run on real kind clusters in GitHub Actions, on eight Kubernetes versions (1.30 to 1.37). The expected exit code and the expected first cause were written before the run, in `e2e/scenarios.py`. The Actual columns are the recorded results. Each scenario name links to the full recorded output (progress lines, explanation and JSON) for the middle version of the matrix. Output for the other versions is in `docs/e2e/`.
 
 <!-- scenarios:start -->
-Scenarios that matched the expected result: 34 of 34 run on v1.30.13 (1 heavy skipped), 34 of 34 run on v1.31.14 (1 heavy skipped), 34 of 34 run on v1.32.11 (1 heavy skipped), 34 of 34 run on v1.33.12 (1 heavy skipped), 35 of 35 run on v1.34.11, 34 of 34 run on v1.35.8 (1 heavy skipped), 34 of 34 run on v1.36.4 (1 heavy skipped), 34 of 34 run on v1.37.0 (1 heavy skipped). kubectl client v1.35.0.
+Scenarios that matched the expected result: 36 of 36 run on v1.30.13 (1 heavy skipped), 36 of 36 run on v1.31.14 (1 heavy skipped), 36 of 36 run on v1.32.11 (1 heavy skipped), 36 of 36 run on v1.33.12 (1 heavy skipped), 37 of 37 run on v1.34.11, 36 of 36 run on v1.35.8 (1 heavy skipped), 36 of 36 run on v1.36.4 (1 heavy skipped), 36 of 36 run on v1.37.0 (1 heavy skipped). kubectl client v1.37.1.
 
 | Scenario | Expected (exit code, first cause) | Actual on v1.30.13 | Actual on v1.31.14 | Actual on v1.32.11 | Actual on v1.33.12 | Actual on v1.34.11 | Actual on v1.35.8 | Actual on v1.36.4 | Actual on v1.37.0 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -42,13 +42,15 @@ Scenarios that matched the expected result: 34 of 34 run on v1.30.13 (1 heavy sk
 | [Server needs an API key and none is given, with --fail-fast](e2e/k8s-v1.34.11/llm-sim-auth-missing.txt) | 1, llm-auth | match | match | match | match | match | match | match | match |
 | [Server needs an API key and it is given through --api-key-env](e2e/k8s-v1.34.11/llm-sim-auth-ok.txt) | 0, - | match | match | match | match | match | match | match | match |
 | [Real Ollama server on CPU (smollm2:135m), model pulled while the Pod becomes Ready](e2e/k8s-v1.34.11/llm-ollama-real.txt) | 0, - | skipped | skipped | skipped | skipped | match | skipped | skipped | skipped |
+| [Manifest file with a healthy Deployment and one that cannot pull its image, with --file](e2e/k8s-v1.34.11/file-two-resources.txt) | 2, image-pull | match | match | match | match | match | match | match | match |
+| [Manifest file names a Deployment that does not exist, with --file](e2e/k8s-v1.34.11/file-missing-resource.txt) | 3, - | match | match | match | match | match | match | match | match |
 | [Resource does not exist](e2e/k8s-v1.34.11/not-found.txt) | 3, - | match | match | match | match | match | match | match | match |
 | [kubectl is not on the PATH](e2e/k8s-v1.34.11/kubectl-missing.txt) | 3, - | match | match | match | match | match | match | match | match |
 <!-- scenarios:end -->
 
 ### Pipeline, scale and timing tests
 
-These runs use kind v1.34.11 in GitHub Actions through `.github/workflows/dynamic.yml`, kept apart from the eight-version matrix above. The expected exit code and first cause were written in `e2e/dynamic.py` and in the workflow before the run. The actual values come from the recorded run, and each scenario links to its recording. The pipeline scenarios run kwait after `kubectl apply`, `helm install` and `helm upgrade` (helm v3.18.4). The scale scenarios use a kind cluster with four worker nodes and 300 pods.
+These runs use kind v1.34.11 in GitHub Actions through `.github/workflows/dynamic.yml`, kept apart from the eight-version matrix above. The expected exit code and first cause were written in `e2e/dynamic.py` and in the workflow before the run. The actual values come from the recorded run, and each scenario links to its recording. The pipeline scenarios run kwait after `kubectl apply`, `helm install` and `helm upgrade` (helm v3.18.4). The `kwait --helm` scenarios run `helm install` of a release with a Deployment and a Service, then `helm upgrade` to an image tag that does not exist, then back to a good tag, and wait for the release with `--helm`. The two `--file` scenarios in the eight-version table above use a manifest file with two Deployments, one with a bad image tag, and a manifest file that names a Deployment that does not exist. The scale scenarios use a kind cluster with four worker nodes and 300 pods.
 
 <!-- dynamic:start -->
 | Scenario | Expected (exit code, first cause) | Actual | Wall seconds | kubectl calls | Peak memory |
@@ -59,6 +61,9 @@ These runs use kind v1.34.11 in GitHub Actions through `.github/workflows/dynami
 | [Container serves for 40 s, then exits (default settle)](e2e/dynamic-behaviour-v1.34.11-before-fix/crash-after-settle.txt) | 0, - | match | 14.8 |  |  |
 | [Container serves for 40 s, then exits (--settle 60)](e2e/dynamic-behaviour-v1.34.11-before-fix/crash-after-settle-high.txt) | 2, crash-loop | match | 120.3 |  |  |
 | [Readiness passes for 5 s, fails for 5 s, repeatedly](e2e/dynamic-behaviour-v1.34.11-before-fix/flapping-readiness.txt) | 2, probe-failing | **MISMATCH** 2, - | 90.2 |  |  |
+| [kwait --helm after helm install, good image](e2e/dynamic-helm-release-v1.34.11/release-install.txt) | 0, - | match | 16.6 |  |  |
+| [kwait --helm after helm upgrade, missing image tag](e2e/dynamic-helm-release-v1.34.11/release-upgrade-broken.txt) | 2, image-pull | match | 90.2 |  |  |
+| [kwait --helm after helm upgrade, good image](e2e/dynamic-helm-release-v1.34.11/release-upgrade-good.txt) | 0, - | match | 10.5 |  |  |
 | [kubectl apply gate, healthy deployment](e2e/dynamic-pipeline-v1.34.11/kubectl-healthy.txt) | 0, - | match | 14.6 |  |  |
 | [kubectl apply gate, missing image tag](e2e/dynamic-pipeline-v1.34.11/kubectl-broken.txt) | 2, image-pull | match | 90.2 |  |  |
 | [helm install gate, good image](e2e/dynamic-pipeline-v1.34.11/helm-install.txt) | 0, - | match | 12.5 |  |  |

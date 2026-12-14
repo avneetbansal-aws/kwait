@@ -3,6 +3,7 @@
 # actual:   exit 2, first cause insufficient-resources
 
 ## progress and explanations (stderr)
+Context: kind-kwait
 [0s] deployment/web: 0/1 available, 1 updated
 No change for 10s. Most likely cause: No node has enough cpu for this pod [1 pod]
   Evidence: 0/1 nodes are available: 1 Insufficient cpu
@@ -14,6 +15,7 @@ No change for 10s. Most likely cause: No node has enough cpu for this pod [1 pod
   "kind": "Deployment",
   "name": "web",
   "namespace": "kw-cpu-too-big",
+  "context": "kind-kwait",
   "summary": "0/1 available, 1 updated",
   "elapsed_seconds": 45.1,
   "causes": [
@@ -22,7 +24,7 @@ No change for 10s. Most likely cause: No node has enough cpu for this pod [1 pod
       "title": "No node has enough cpu for this pod",
       "evidence": "0/1 nodes are available: 1 Insufficient cpu",
       "pods": [
-        "web-78b547d74b-62n58"
+        "web-78b547d74b-qf2d2"
       ]
     }
   ]

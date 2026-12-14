@@ -3,10 +3,11 @@
 # actual:   exit 2, first cause quota-exceeded
 
 ## progress and explanations (stderr)
+Context: kind-kwait
 [0s] deployment/web: 0/3 available, 1 updated
 [2s] deployment/web: 1/3 available, 1 updated
 No change for 10s. Most likely cause: A ResourceQuota blocks creating pods
-  Evidence: pods "web-54cb9f4f5f-dn6zk" is forbidden: exceeded quota: tiny, requested: pods=1, used: pods=1, limited: pods=1
+  Evidence: pods "web-54cb9f4f5f-2tpcl" is forbidden: exceeded quota: tiny, requested: pods=1, used: pods=1, limited: pods=1
 
 ## result (stdout)
 {
@@ -15,13 +16,14 @@ No change for 10s. Most likely cause: A ResourceQuota blocks creating pods
   "kind": "Deployment",
   "name": "web",
   "namespace": "kw-quota",
+  "context": "kind-kwait",
   "summary": "1/3 available, 1 updated",
   "elapsed_seconds": 60.2,
   "causes": [
     {
       "code": "quota-exceeded",
       "title": "A ResourceQuota blocks creating pods",
-      "evidence": "pods \"web-54cb9f4f5f-dn6zk\" is forbidden: exceeded quota: tiny, requested: pods=1, used: pods=1, limited: pods=1",
+      "evidence": "pods \"web-54cb9f4f5f-2tpcl\" is forbidden: exceeded quota: tiny, requested: pods=1, used: pods=1, limited: pods=1",
       "pods": []
     }
   ]

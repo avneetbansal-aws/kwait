@@ -3,6 +3,7 @@
 # actual:   exit 2, first cause image-pull
 
 ## progress and explanations (stderr)
+Context: kind-kwait
 [0s] deployment/web: 2/2 available, 1 updated
 No change for 10s. Most likely cause: The container image cannot be pulled [1 pod]
   Evidence: container "app" image "nginx:does-not-exist": rpc error: code = NotFound desc = failed to pull and unpack image "docker.io/library/nginx:does-not-exist": failed to resolve reference "docker.io/library/nginx:does-not-exist": docker.io/library/nginx:does-not-exist: not found
@@ -14,15 +15,16 @@ No change for 10s. Most likely cause: The container image cannot be pulled [1 po
   "kind": "Deployment",
   "name": "web",
   "namespace": "kw-bad-rollout",
+  "context": "kind-kwait",
   "summary": "2/2 available, 1 updated",
-  "elapsed_seconds": 60.2,
+  "elapsed_seconds": 60.1,
   "causes": [
     {
       "code": "image-pull",
       "title": "The container image cannot be pulled",
       "evidence": "container \"app\" image \"nginx:does-not-exist\": rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist\": failed to resolve reference \"docker.io/library/nginx:does-not-exist\": docker.io/library/nginx:does-not-exist: not found",
       "pods": [
-        "web-5f65f47b7f-6pb2r"
+        "web-5f65f47b7f-sxhfs"
       ]
     }
   ]

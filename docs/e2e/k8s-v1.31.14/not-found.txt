@@ -3,6 +3,7 @@
 # actual:   exit 3, first cause None
 
 ## progress and explanations (stderr)
+Context: kind-kwait
 
 ## result (stdout)
 {
@@ -11,6 +12,7 @@
   "kind": "",
   "name": "",
   "namespace": "kw-not-found",
+  "context": "kind-kwait",
   "summary": "Error from server (NotFound): namespaces \"kw-not-found\" not found",
   "elapsed_seconds": 0.0,
   "causes": []

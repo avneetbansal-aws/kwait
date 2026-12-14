@@ -59,6 +59,8 @@ kwait statefulset db -n data --timeout 600
 kwait deploy/web --endpoints
 kwait job/migrate --fail-fast --json
 kwait mydatabases.example.io/orders -n prod
+kwait --file k8s/app.yaml -n shop
+kwait --helm shop -n shop
 ```
 
 Any resource works if it has a `Ready` or `Available` condition in its status, including custom resources. Deployments, StatefulSets, DaemonSets, ReplicaSets, Jobs and Pods use their own rules.
@@ -76,6 +78,8 @@ The progress line is printed again only when the state changes. If nothing chang
 | `--endpoints` | Also require at least one ready endpoint for every Service that selects the pods. |
 | `--fail-fast` | Stop at once when the cause will not clear by itself (image pull, configuration error, quota, webhook denial, out of memory). |
 | `--preflight` | Do not wait. Check whether the pods can be placed, given the extended resources they request (for example `nvidia.com/gpu`), the nodes and the Karpenter NodePools. See [Preflight for extended resources](#preflight-for-extended-resources). |
+| `-f`, `--file` | Wait for every resource in a manifest file. See below. |
+| `--helm` | Wait for every resource of a Helm release in `--namespace`. See below. |
 | `--json` | Print one JSON result on stdout. Progress goes to stderr. |
 
 ## Preflight for extended resources
@@ -97,6 +101,31 @@ Without Karpenter (the NodePool resource does not exist), the answer comes from 
 `--fail-fast` uses the same check. When a pod is unschedulable and requests an extended resource, whatever the scheduler message says (on a cluster with no nodes it is `no nodes available to schedule pods`, not `Insufficient`), and the check finds no node with the resource and no NodePool that can create one, kwait stops with exit 1 and the cause `resource-unobtainable`. A resource that is only in use does not stop the wait. In the wait loop this happens after the scheduler has marked the pod unschedulable, so it is later than `--preflight`.
 
 What was tested. The unit tests use hand-written objects, including 2 nodes without GPUs and a NodePool that allows only the categories c, m and r. The kind end-to-end scenarios `gpu-preflight` and `gpu-fail-fast` run a pod that requests one `nvidia.com/gpu` on a cluster with no GPU node and no Karpenter, so only the node check is exercised there. The unit tests also use NodePool, pod and event objects copied from an EKS Auto Mode run with no nodes (the scheduler message of the pod condition is the one in the event) (labels `eks.amazonaws.com/...`). The NodePool rule has not been run against a real Karpenter cluster since that change.
+
+## Waiting for several resources
+`--file FILE` reads the manifest with `kubectl get -f FILE -o json` and waits for every Deployment, StatefulSet, DaemonSet, Job and custom resource in it, each with the rules for a single resource. Objects that kwait has no rule for, such as Services, ConfigMaps and CronJobs, are listed on the first lines of output and left out of the wait. `--helm RELEASE` does the same for the objects of a Helm release: kwait runs `helm get manifest RELEASE --namespace NAMESPACE` (with `--kube-context` when `--context` is given), saves the text to a temporary file and reads that file the same way. `--file` and `--helm` cannot be combined with a resource, with each other or with the `--llm` options.
+
+Every resource is waited on at the same time and gets the full `--timeout`. Progress has one line per resource, starting with its name, and the same state is printed once. When the wait ends, kwait prints one overall line, one line per resource, and the causes of each resource that failed or timed out. The worst outcome sets the exit code, in this order from worst to best: could not check (3), failed (1), timed out (2), ready (0). A failure ranks above a timeout because a failure is a verdict and a timeout is not. `--fail-fast` and `--endpoints` apply to each resource on its own: a resource that fails fast ends only its own wait.
+
+An object that the manifest names but the cluster does not have is not waited for. It counts as could not check (exit 3), like a missing resource in the single form. A file with no objects, and a file whose objects are all of kinds kwait skips, also exit 3. A Helm release that does not exist exits 3 too.
+
+With `--json` the result for `--file` and `--helm` always has this shape, also when the file holds one resource. Each entry in `resources` has the fields of the single-resource result. The single-resource form (`kwait deploy/web --json`) is unchanged.
+```
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "context": "kind-kwait",
+  "summary": "1 of 2 resources ready; not ready: deployment/api",
+  "elapsed_seconds": 60.2,
+  "resources": [ { "outcome": "ready", "kind": "Deployment", "name": "web", "causes": [] },
+                 { "outcome": "timeout", "kind": "Deployment", "name": "api", "causes": [ ... ] } ],
+  "skipped": ["Service/web"]
+}
+```
+Why `helm get manifest` and not labels: the manifest lists exactly the objects the release installed. The labels `app.kubernetes.io/instance` and `app.kubernetes.io/managed-by` are a convention that many charts do not follow, and a label query also finds objects that another tool created with the same labels. The price is that the `helm` binary must be on the PATH, the identity needs `get` on Secrets in the release namespace (Helm 3 stores releases there), and hook resources are not part of the manifest. kwait only runs `helm get manifest`. It never installs or upgrades.
+
+What was tested: a manifest with a healthy Deployment and one with a missing image tag, and a manifest that names a Deployment that does not exist, on kind v1.30 to v1.37. `helm install`, then `helm upgrade` to a missing image tag and back, with `--helm`, on kind v1.34 with Helm v3.18.4 (the chart also has a Service, which is skipped). The results are in [docs/TESTING.md](docs/TESTING.md). Jobs, StatefulSets, DaemonSets and custom resources in a file go through the same code and are covered by unit tests with hand-written objects only.
+
 ## Waiting for a real completion (LLM servers)
 
 A Pod of an LLM server can be Ready long before the server can answer. The usual probes check that the process runs or that `/v1/models` answers. Neither proves that a completion works. Public reports describe the gap: the vLLM `/health` route answers 200 once the API server is up, before the model is ready ([vllm-project/vllm#6073](https://github.com/vllm-project/vllm/issues/6073)), and keeps answering 200 after a GPU fault that makes inference impossible ([vllm-project/vllm#36960](https://github.com/vllm-project/vllm/issues/36960)). The llm-d documentation says the same and recommends `/v1/models` for probes ([llm-d readiness probes](https://llm-d.ai/docs/0.8/operations/readiness-probes)).
@@ -131,7 +160,7 @@ Known problem with vLLM on Kubernetes: a Service named `vllm` makes Kubernetes i
 | 0 | Ready. |
 | 1 | Failed. The resource reported a failure, or `--fail-fast` found a cause that will not clear. With `--preflight`, the pods cannot be placed. |
 | 2 | Timed out. |
-| 3 | Could not run. The resource was not found, `kubectl` is missing, or the arguments are wrong. |
+| 3 | Could not run. The resource was not found, `kubectl` is missing, or the arguments are wrong. With `--file` and `--helm` also: the file has nothing to wait for, or a named object does not exist. |
 
 ## What it can explain
 
@@ -152,7 +181,7 @@ When several causes apply, the most likely one prints first. Errors that stop po
 
 kwait runs `kubectl get` with the current context. The minimal read-only permissions that work are `get` and `list` on `deployments`, `replicasets`, `pods` and `events` in the namespace that is waited on. Without `events`, an image pull cause is still found. Without `pods`, kwait falls back to "No known cause found".
 
-Optional reads, each skipped when denied, add checks. `--preflight` and the extended resource check also read `pods` in all namespaces. `get` on `nodes` and on `nodepools.karpenter.sh` serves the scheduling checks. `get` on `persistentvolumeclaims` and on `storageclasses` serves the unbound volume check. With `--endpoints`, `get` on `services` and `endpointslices` is added. To wait for another kind, the identity needs `get` on that kind.
+Optional reads, each skipped when denied, add checks. `--preflight` and the extended resource check also read `pods` in all namespaces. `get` on `nodes` and on `nodepools.karpenter.sh` serves the scheduling checks. `get` on `persistentvolumeclaims` and on `storageclasses` serves the unbound volume check. With `--endpoints`, `get` on `services` and `endpointslices` is added. To wait for another kind, the identity needs `get` on that kind. `--file` needs `get` on every kind in the file, and `--helm` needs `get` on Secrets in the release namespace.
 
 `--llm-service` starts `kubectl port-forward svc/NAME`, which needs `create` on `pods/portforward`. Because kubectl resolves a Service target to a pod, it also needs `get` on `services` and `get` and `list` on `pods`. That list comes from how kubectl works and has not been tested with a limited identity. `--llm-url` sends the API key to the address given and refuses plain `http` with a key unless the host is loopback. See `SECURITY.md`.
 ## What it does not do

@@ -3,6 +3,7 @@
 # actual:   exit 2, first cause image-pull
 
 ## progress and explanations (stderr)
+Context: kind-kwait
 [0s] deployment/web: 0/1 available, 1 updated
 No change for 10s. Most likely cause: The container image cannot be pulled [1 pod]
   Evidence: container "sidecar" image "nginx:does-not-exist": Back-off pulling image "nginx:does-not-exist"
@@ -16,6 +17,7 @@ Also possible (2): The container keeps crashing [1 pod]
   "kind": "Deployment",
   "name": "web",
   "namespace": "kw-two-faults",
+  "context": "kind-kwait",
   "summary": "0/1 available, 1 updated",
   "elapsed_seconds": 90.2,
   "causes": [
@@ -24,7 +26,7 @@ Also possible (2): The container keeps crashing [1 pod]
       "title": "The container image cannot be pulled",
       "evidence": "container \"sidecar\" image \"nginx:does-not-exist\": Back-off pulling image \"nginx:does-not-exist\"",
       "pods": [
-        "web-76c56fbcc5-xxvb6"
+        "web-76c56fbcc5-mst6p"
       ]
     },
     {
@@ -32,7 +34,7 @@ Also possible (2): The container keeps crashing [1 pod]
       "title": "The container keeps crashing",
       "evidence": "container \"app\" last exit: Error (exit code 1), restarts 3",
       "pods": [
-        "web-76c56fbcc5-xxvb6"
+        "web-76c56fbcc5-mst6p"
       ]
     }
   ]

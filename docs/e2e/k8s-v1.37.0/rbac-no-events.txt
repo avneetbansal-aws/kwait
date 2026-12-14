@@ -3,9 +3,10 @@
 # actual:   exit 2, first cause image-pull
 
 ## progress and explanations (stderr)
+Context: limited
 [0s] deployment/web: 0/1 available, 1 updated
 No change for 10s. Most likely cause: The container image cannot be pulled [1 pod]
-  Evidence: container "app" image "nginx:does-not-exist": rpc error: code = NotFound desc = failed to pull and unpack image "docker.io/library/nginx:does-not-exist": failed to resolve reference "docker.io/library/nginx:does-not-exist": docker.io/library/nginx:does-not-exist: not found
+  Evidence: container "app" image "nginx:does-not-exist": Back-off pulling image "nginx:does-not-exist": ErrImagePull: rpc error: code = NotFound desc = failed to pull and unpack image "docker.io/library/nginx:does-not-exist": failed to resolve reference "docker.io/library/nginx:does-not-exist": docker.io/li...
 
 ## result (stdout)
 {
@@ -14,15 +15,16 @@ No change for 10s. Most likely cause: The container image cannot be pulled [1 po
   "kind": "Deployment",
   "name": "web",
   "namespace": "kw-rbac-no-events",
+  "context": "limited",
   "summary": "0/1 available, 1 updated",
-  "elapsed_seconds": 45.2,
+  "elapsed_seconds": 45.1,
   "causes": [
     {
       "code": "image-pull",
       "title": "The container image cannot be pulled",
       "evidence": "container \"app\" image \"nginx:does-not-exist\": Back-off pulling image \"nginx:does-not-exist\": ErrImagePull: rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist\": failed to resolve reference \"docker.io/library/nginx:does-not-exist\": docker.io/li...",
       "pods": [
-        "web-6b69cbdf6d-cpgrl"
+        "web-6b69cbdf6d-vmnnm"
       ]
     }
   ]

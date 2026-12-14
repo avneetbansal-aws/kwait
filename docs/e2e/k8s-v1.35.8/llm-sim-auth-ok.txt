@@ -3,6 +3,7 @@
 # actual:   exit 0, first cause None
 
 ## progress and explanations (stderr)
+Context: kind-kwait
 [0s] deployment/llm: 0/1 available, 1 updated
 [2s] deployment/llm: 1/1 available, 1 updated, LLM completion ok (sim-model), checking that it stays ready for 10s
 [13s] deployment/llm: 1/1 available, 1 updated, LLM completion ok (sim-model)
@@ -14,11 +15,12 @@
   "kind": "Deployment",
   "name": "llm",
   "namespace": "kw-llm-sim-auth-ok",
+  "context": "kind-kwait",
   "summary": "1/1 available, 1 updated, LLM completion ok (sim-model)",
-  "elapsed_seconds": 13.6,
+  "elapsed_seconds": 13.5,
   "causes": [],
   "llm": {
-    "base_url": "http://127.0.0.1:38561/v1",
+    "base_url": "http://127.0.0.1:44771/v1",
     "model": "sim-model",
     "highest_rung_passed": "completion",
     "kubernetes_ready_at_seconds": 2.0,

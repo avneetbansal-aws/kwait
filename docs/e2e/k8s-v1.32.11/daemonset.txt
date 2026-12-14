@@ -3,6 +3,7 @@
 # actual:   exit 0, first cause None
 
 ## progress and explanations (stderr)
+Context: kind-kwait
 [0s] daemonset/agent: 0/1 ready, 1 updated
 [2s] daemonset/agent: 1/1 ready, 1 updated, checking that it stays ready for 10s
 [12s] daemonset/agent: 1/1 ready, 1 updated
@@ -14,8 +15,9 @@
   "kind": "DaemonSet",
   "name": "agent",
   "namespace": "kw-daemonset",
+  "context": "kind-kwait",
   "summary": "1/1 ready, 1 updated",
-  "elapsed_seconds": 12.5,
+  "elapsed_seconds": 12.7,
   "causes": []
 }
 

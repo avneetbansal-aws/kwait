@@ -1,0 +1,33 @@
+# kwait --helm after helm upgrade, good image
+# expected: exit 0, first cause none
+# actual:   exit 0, first cause none
+
+## progress and explanations (stderr)
+Context: kind-kwait
+Skipped, kwait has no readiness rule for: Service/web
+[0s] deployment/web: 2/2 available, 2 updated, checking that it stays ready for 10s
+[10s] deployment/web: 2/2 available, 2 updated
+## result (stdout)
+{
+  "outcome": "ready",
+  "exit_code": 0,
+  "context": "kind-kwait",
+  "summary": "1 resource ready",
+  "elapsed_seconds": 10.5,
+  "resources": [
+    {
+      "outcome": "ready",
+      "exit_code": 0,
+      "kind": "Deployment",
+      "name": "web",
+      "namespace": "rel-helm",
+      "context": "",
+      "summary": "2/2 available, 2 updated",
+      "elapsed_seconds": 10.5,
+      "causes": []
+    }
+  ],
+  "skipped": [
+    "Service/web"
+  ]
+}

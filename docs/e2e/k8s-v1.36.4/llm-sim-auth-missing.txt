@@ -3,8 +3,9 @@
 # actual:   exit 1, first cause llm-auth
 
 ## progress and explanations (stderr)
+Context: kind-kwait
 [0s] deployment/llm: 0/1 available, 1 updated
-[4s] deployment/llm: 1/1 available, 1 updated, LLM models failing (Invalid API key)
+[2s] deployment/llm: 1/1 available, 1 updated, LLM models failing (Invalid API key)
 
 ## result (stdout)
 {
@@ -13,21 +14,22 @@
   "kind": "Deployment",
   "name": "llm",
   "namespace": "kw-llm-sim-auth-missing",
+  "context": "kind-kwait",
   "summary": "1/1 available, 1 updated, LLM models failing (Invalid API key)",
-  "elapsed_seconds": 4.2,
+  "elapsed_seconds": 2.0,
   "causes": [
     {
       "code": "llm-auth",
       "title": "The LLM endpoint rejected the API key",
-      "evidence": "GET http://127.0.0.1:50869/v1/models returned HTTP 401: Invalid API key. Set --api-key-env to the name of the variable that holds the key.",
+      "evidence": "GET http://127.0.0.1:57173/v1/models returned HTTP 401: Invalid API key. Set --api-key-env to the name of the variable that holds the key.",
       "pods": []
     }
   ],
   "llm": {
-    "base_url": "http://127.0.0.1:50869/v1",
+    "base_url": "http://127.0.0.1:57173/v1",
     "model": "",
     "highest_rung_passed": "connect",
-    "kubernetes_ready_at_seconds": 4.2,
+    "kubernetes_ready_at_seconds": 2.0,
     "first_completion_at_seconds": null,
     "gap_seconds": null,
     "attempts": 1,

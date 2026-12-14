@@ -3,6 +3,7 @@
 # actual:   exit 2, first cause pvc-unbound
 
 ## progress and explanations (stderr)
+Context: kind-kwait
 [0s] deployment/web: 0/1 available, 1 updated
 No change for 10s. Most likely cause: A PersistentVolumeClaim is not bound [1 pod]
   Evidence: PersistentVolumeClaim data is Pending (storage class: does-not-exist). 0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. not found
@@ -14,6 +15,7 @@ No change for 10s. Most likely cause: A PersistentVolumeClaim is not bound [1 po
   "kind": "Deployment",
   "name": "web",
   "namespace": "kw-unbound-pvc",
+  "context": "kind-kwait",
   "summary": "0/1 available, 1 updated",
   "elapsed_seconds": 45.2,
   "causes": [
@@ -22,7 +24,7 @@ No change for 10s. Most likely cause: A PersistentVolumeClaim is not bound [1 po
       "title": "A PersistentVolumeClaim is not bound",
       "evidence": "PersistentVolumeClaim data is Pending (storage class: does-not-exist). 0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. not found",
       "pods": [
-        "web-65765ff4dc-zgrk7"
+        "web-65765ff4dc-rrcq8"
       ]
     }
   ]

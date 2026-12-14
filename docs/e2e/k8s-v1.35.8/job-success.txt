@@ -3,6 +3,7 @@
 # actual:   exit 0, first cause None
 
 ## progress and explanations (stderr)
+Context: kind-kwait
 [0s] job/task: 0/1 succeeded, 1 active
 [4s] job/task: job complete
 
@@ -13,6 +14,7 @@
   "kind": "Job",
   "name": "task",
   "namespace": "kw-job-success",
+  "context": "kind-kwait",
   "summary": "job complete",
   "elapsed_seconds": 4.1,
   "causes": []

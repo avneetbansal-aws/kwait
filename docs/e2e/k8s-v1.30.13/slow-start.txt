@@ -3,9 +3,10 @@
 # actual:   exit 0, first cause None
 
 ## progress and explanations (stderr)
+Context: kind-kwait
 [0s] deployment/web: 0/2 available, 2 updated
-[10s] deployment/web: 2/2 available, 2 updated, checking that it stays ready for 10s
-[20s] deployment/web: 2/2 available, 2 updated
+[8s] deployment/web: 2/2 available, 2 updated, checking that it stays ready for 10s
+[18s] deployment/web: 2/2 available, 2 updated
 
 ## result (stdout)
 {
@@ -14,8 +15,9 @@
   "kind": "Deployment",
   "name": "web",
   "namespace": "kw-slow-start",
+  "context": "kind-kwait",
   "summary": "2/2 available, 2 updated",
-  "elapsed_seconds": 20.6,
+  "elapsed_seconds": 18.9,
   "causes": []
 }
 

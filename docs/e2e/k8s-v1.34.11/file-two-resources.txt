@@ -1,0 +1,57 @@
+# Manifest file with a healthy Deployment and one that cannot pull its image, with --file
+# expected: exit 2, first cause image-pull
+# actual:   exit 2, first cause image-pull
+
+## progress and explanations (stderr)
+Context: kind-kwait
+[0s] deployment/web: 0/1 available, 1 updated
+[0s] deployment/api: 0/1 available, 1 updated
+[2s] deployment/web: 1/1 available, 1 updated, checking that it stays ready for 10s
+deployment/api: No change for 10s. Most likely cause: The container image cannot be pulled [1 pod]
+  Evidence: container "app" image "nginx:does-not-exist": rpc error: code = NotFound desc = failed to pull and unpack image "docker.io/library/nginx:does-not-exist": failed to resolve reference "docker.io/library/nginx:does-not-exist": docker.io/library/nginx:does-not-exist: not found
+[12s] deployment/web: 1/1 available, 1 updated
+
+## result (stdout)
+{
+  "outcome": "timeout",
+  "exit_code": 2,
+  "context": "kind-kwait",
+  "summary": "1 of 2 resources ready; not ready: deployment/api",
+  "elapsed_seconds": 60.2,
+  "resources": [
+    {
+      "outcome": "ready",
+      "exit_code": 0,
+      "kind": "Deployment",
+      "name": "web",
+      "namespace": "kw-file-two-resources",
+      "context": "",
+      "summary": "1/1 available, 1 updated",
+      "elapsed_seconds": 12.6,
+      "causes": []
+    },
+    {
+      "outcome": "timeout",
+      "exit_code": 2,
+      "kind": "Deployment",
+      "name": "api",
+      "namespace": "kw-file-two-resources",
+      "context": "",
+      "summary": "0/1 available, 1 updated",
+      "elapsed_seconds": 60.2,
+      "causes": [
+        {
+          "code": "image-pull",
+          "title": "The container image cannot be pulled",
+          "evidence": "container \"app\" image \"nginx:does-not-exist\": rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:does-not-exist\": failed to resolve reference \"docker.io/library/nginx:does-not-exist\": docker.io/library/nginx:does-not-exist: not found",
+          "pods": [
+            "api-7858d87c6-z55mb"
+          ]
+        }
+      ]
+    }
+  ],
+  "skipped": []
+}
+
+

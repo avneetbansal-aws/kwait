@@ -3,6 +3,7 @@
 # actual:   exit 2, first cause taints
 
 ## progress and explanations (stderr)
+Context: kind-kwait
 [0s] deployment/web: 0/1 available, 1 updated
 No change for 10s. Most likely cause: Every node that fits is tainted and the pod does not tolerate the taint [1 pod]
   Evidence: 0/1 nodes are available: 1 node(s) had untolerated taint(s)
@@ -14,6 +15,7 @@ No change for 10s. Most likely cause: Every node that fits is tainted and the po
   "kind": "Deployment",
   "name": "web",
   "namespace": "kw-taint",
+  "context": "kind-kwait",
   "summary": "0/1 available, 1 updated",
   "elapsed_seconds": 45.1,
   "causes": [
@@ -22,7 +24,7 @@ No change for 10s. Most likely cause: Every node that fits is tainted and the po
       "title": "Every node that fits is tainted and the pod does not tolerate the taint",
       "evidence": "0/1 nodes are available: 1 node(s) had untolerated taint(s)",
       "pods": [
-        "web-789dc4db69-qcfbz"
+        "web-789dc4db69-hzkcl"
       ]
     }
   ]
