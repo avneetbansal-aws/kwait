@@ -200,6 +200,28 @@ def test_custom_resource_that_is_not_ready_times_out(capsys):
     assert code == 2 and json.loads(out)["resources"][0]["outcome"] == "timeout"
 
 
+def monitor(status):
+    obj = plain("ServiceMonitor", "web", "monitoring.coreos.com/v1")
+    if status is not None:
+        obj["status"] = status
+    return obj
+
+
+@pytest.mark.parametrize(
+    "status", [None, {}, {"conditions": []}, {"conditions": [{"type": "Reconciled", "status": "True"}]}]
+)
+def test_custom_resource_without_a_ready_or_available_condition_is_skipped(capsys, status):
+    cluster = Multi(
+        {"Deployment/web": deployment("web"), "ServiceMonitor.v1.monitoring.coreos.com/web": monitor(status)}
+    )
+    code, out, err = run_cli(capsys, cluster, "--file", "app.yaml", *FAST, "--json")
+    data = json.loads(out)
+    assert code == 0
+    assert data["skipped"] == ["ServiceMonitor/web"]
+    assert [r["name"] for r in data["resources"]] == ["web"]
+    assert "ServiceMonitor/web" in err
+
+
 def test_text_output_has_one_line_per_resource_and_the_overall_line(capsys):
     cluster = Multi({"Deployment/web": deployment("web"), "Job/migrate": job()})
     code, out, _ = run_cli(capsys, cluster, "--file", "app.yaml", *FAST)

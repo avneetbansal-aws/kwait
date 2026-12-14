@@ -16,7 +16,7 @@ All notable changes are listed here. The format follows Keep a Changelog and the
 - `--fail-fast` runs the placement check for any unschedulable pod that requests an extended resource, so it also stops on a cluster with no nodes, where the scheduler says `no nodes available`.
 - `--preflight` reads the pods of every namespace only when a node has the resource, which saves one `kubectl get` in the common case.
 - `--fail-fast` stops with exit 1 and the cause `resource-unobtainable` when a pod requests an extended resource that no node has and no NodePool can create. Before, kwait named the cause and waited for the full timeout.
-- `--file FILE` waits for every Deployment, StatefulSet, DaemonSet, Job and custom resource in a manifest, read with `kubectl get -f`. Kinds without a readiness rule are listed and skipped.
+- `--file FILE` waits for every Deployment, StatefulSet, DaemonSet, Job and custom resource in a manifest, read with `kubectl get -f`. Kinds without a readiness rule, and custom resources whose status has no `Ready` or `Available` condition, are listed and skipped.
 - `--helm RELEASE` waits for the objects of a Helm release, read with `helm get manifest`. Both options wait for all resources at once, print one progress line per resource, and exit with the worst outcome (3, then 1, then 2, then 0). With `--json` the result has a `resources` list and an overall `outcome`; the single-resource JSON is unchanged.
 
 ## 0.1.4 - 2026-12-13

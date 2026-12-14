@@ -200,8 +200,15 @@ def api_group(obj: dict) -> str:
 
 
 def judgeable(obj: dict) -> bool:
-    """Whether kwait can decide readiness for this object: a kind it knows, or a custom resource."""
+    """Whether kwait can decide readiness for this object.
+
+    A kind with its own rule is judgeable. A custom resource is judgeable only when its status already has a Ready or
+    Available condition. One without (a ServiceMonitor, a PrometheusRule) would wait until the timeout for nothing.
+    """
     kind = obj.get("kind")
     if kind in _BY_KIND:
         return True
-    return bool(api_group(obj)) and api_group(obj) not in BUILTIN_GROUPS
+    group = api_group(obj)
+    if not group or group in BUILTIN_GROUPS:
+        return False
+    return any(condition(obj, name) for name in ("Ready", "Available"))
