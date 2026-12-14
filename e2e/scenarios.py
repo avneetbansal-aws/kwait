@@ -11,6 +11,9 @@ Fields
   expect_cause   code of the cause that must print first, or None
   pre, post      shell steps run with kubectl before and after. {ns} is replaced.
   requires_crd   skip the scenario when this CRD is not installed
+  file           true when kwait is given the manifest through --file instead of a resource. The file holds
+                 file_manifest when that is set, else manifest.
+  expect_resources  outcome expected for each resource name, for scenarios that use --file
 """
 
 NGINX = "nginx:1.27"
@@ -696,6 +699,31 @@ spec:
         timeout=900,
         expect_exit=0,
         expect_cause=None,
+    ),
+    dict(
+        id="file-two-resources",
+        title="Manifest file with a healthy Deployment and one that cannot pull its image, with --file",
+        kind="multi-resource",
+        manifest=deployment("web", replicas=1) + "---" + deployment("api", image="nginx:does-not-exist"),
+        file=True,
+        resource="",
+        timeout=60,
+        expect_exit=2,
+        expect_cause="image-pull",
+        expect_resources={"web": "ready", "api": "timeout"},
+    ),
+    dict(
+        id="file-missing-resource",
+        title="Manifest file names a Deployment that does not exist, with --file",
+        kind="multi-resource",
+        manifest=deployment("web", replicas=1),
+        file_manifest=deployment("web", replicas=1) + "---" + deployment("ghost", replicas=1),
+        file=True,
+        resource="",
+        timeout=60,
+        expect_exit=3,
+        expect_cause=None,
+        expect_resources={"web": "ready", "ghost": "error"},
     ),
     dict(
         id="not-found",

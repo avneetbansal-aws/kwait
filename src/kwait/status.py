@@ -168,3 +168,40 @@ _BY_KIND = {
 def evaluate(obj: dict) -> Status:
     kind = obj.get("kind")
     return _BY_KIND.get(kind if isinstance(kind, str) else "", _generic)(obj)
+
+
+# API groups that ship with Kubernetes. An object from one of these groups, or from the core group, that is not in
+# _BY_KIND (a Service, a ConfigMap, a CronJob) has no readiness rule in kwait. Every other group is a custom resource.
+BUILTIN_GROUPS = {
+    "apps",
+    "batch",
+    "autoscaling",
+    "policy",
+    "networking.k8s.io",
+    "rbac.authorization.k8s.io",
+    "storage.k8s.io",
+    "admissionregistration.k8s.io",
+    "apiextensions.k8s.io",
+    "apiregistration.k8s.io",
+    "scheduling.k8s.io",
+    "discovery.k8s.io",
+    "coordination.k8s.io",
+    "events.k8s.io",
+    "node.k8s.io",
+    "certificates.k8s.io",
+    "flowcontrol.apiserver.k8s.io",
+    "resource.k8s.io",
+}
+
+
+def api_group(obj: dict) -> str:
+    version = obj.get("apiVersion")
+    return version.rpartition("/")[0] if isinstance(version, str) else ""
+
+
+def judgeable(obj: dict) -> bool:
+    """Whether kwait can decide readiness for this object: a kind it knows, or a custom resource."""
+    kind = obj.get("kind")
+    if kind in _BY_KIND:
+        return True
+    return bool(api_group(obj)) and api_group(obj) not in BUILTIN_GROUPS

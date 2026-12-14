@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from dataclasses import dataclass, field
 from typing import Callable, Optional
@@ -11,7 +12,17 @@ from .kube import Kube, KubectlError
 from .llm import LlmConfig, LlmReport, PortForward, api_base
 from .llm import probe as llm_probe_default
 from .sanitize import clean
-from .status import ENDPOINT_KINDS, FAILED, PROGRESSING, READY, WORKLOAD_KINDS, evaluate
+from .status import (
+    BUILTIN_GROUPS,
+    ENDPOINT_KINDS,
+    FAILED,
+    PROGRESSING,
+    READY,
+    WORKLOAD_KINDS,
+    api_group,
+    evaluate,
+    judgeable,
+)
 
 EXIT_READY, EXIT_FAILED, EXIT_TIMEOUT, EXIT_ERROR = 0, 1, 2, 3
 
@@ -70,6 +81,167 @@ def format_causes(causes: list, limit: int = 3) -> str:
         lines.append(f"  Evidence: {cause.evidence}")
     if len(causes) > limit:
         lines.append(f"  ({len(causes) - limit} more cause(s) not shown, use --json to list all)")
+    return "\n".join(lines)
+
+
+# From best to worst. A failure is a verdict, a timeout is not, and a resource that could not be read at all
+# (not found, kubectl error) outranks both because the check itself did not run.
+SEVERITY = {"ready": 0, "timeout": 1, "failed": 2, "error": 3}
+
+
+@dataclass
+class Target:
+    kind: str
+    name: str
+    namespace: str
+    spec: str  # what to pass to kubectl get
+    missing: bool = False
+
+
+@dataclass
+class MultiResult:
+    outcome: str = "error"
+    exit_code: int = EXIT_ERROR
+    summary: str = ""
+    elapsed: float = 0.0
+    context: str = ""
+    results: list = field(default_factory=list)  # one Result per resource, in manifest order
+    skipped: list = field(default_factory=list)  # kind/name of objects kwait cannot judge
+
+    def as_dict(self) -> dict:
+        return {
+            "outcome": self.outcome,
+            "exit_code": self.exit_code,
+            "context": clean(self.context),
+            "summary": clean(self.summary),
+            "elapsed_seconds": round(self.elapsed, 1),
+            "resources": [r.as_dict() for r in self.results],
+            "skipped": [clean(s) for s in self.skipped],
+        }
+
+
+def kubectl_spec(obj: dict) -> str:
+    """The kind/name text for kubectl get. Custom resources carry version and group, so the kind is not ambiguous."""
+    kind = str(obj.get("kind", ""))
+    name = str((obj.get("metadata") or {}).get("name", ""))
+    group = api_group(obj)
+    if group and group not in BUILTIN_GROUPS:
+        return f"{kind}.{str(obj['apiVersion']).rpartition('/')[2]}.{group}/{name}"
+    return f"{kind}/{name}"
+
+
+def split_objects(objects: list, missing: list, namespace: str) -> "tuple[list, list]":
+    """Turn the objects of a manifest into wait targets and the list of skipped kinds."""
+    targets, skipped = [], []
+    for obj in objects:
+        meta = obj.get("metadata") if isinstance(obj.get("metadata"), dict) else {}
+        label = f"{obj.get('kind', '?')}/{meta.get('name', '?')}"
+        if not judgeable(obj):
+            skipped.append(label)
+            continue
+        targets.append(
+            Target(
+                str(obj.get("kind", "")),
+                str(meta.get("name", "")),
+                meta.get("namespace") or namespace,
+                kubectl_spec(obj),
+            )
+        )
+    for text in missing:
+        kind, _, name = text.partition("/")
+        targets.append(Target(kind, name, namespace, text, missing=True))
+    return targets, skipped
+
+
+def overall(results: list) -> "tuple[str, int]":
+    worst = max(results, key=lambda r: SEVERITY.get(r.outcome, 3))
+    return worst.outcome, worst.exit_code
+
+
+def label_of(r: Result) -> str:
+    return f"{r.kind.lower()}/{r.name}"
+
+
+def wait_many(
+    kube: Kube,
+    targets: list,
+    namespace: str,
+    progress: Callable[[str], None] = lambda line: None,
+    report: Callable[[str], None] = lambda text: None,
+    **options,
+) -> list:
+    """Wait for every target at the same time, each with the full --timeout. Returns one Result per target."""
+    lock = threading.Lock()
+    results: list = [None] * len(targets)
+
+    def say(fn: Callable[[str], None], text: str) -> None:
+        with lock:
+            fn(text)
+
+    def run(i: int, t: Target) -> None:
+        if t.missing:
+            results[i] = Result("error", EXIT_ERROR, t.kind, t.name, t.namespace, f"{t.spec} not found")
+            say(progress, clean(f"[0s] {t.kind.lower()}/{t.name}: not found"))
+            return
+        label = f"{t.kind.lower()}/{t.name}"
+        try:
+            res = wait(
+                kube.clone() if hasattr(kube, "clone") else kube,
+                t.spec,
+                t.namespace,
+                progress=lambda line: say(progress, line),
+                report=lambda text: say(report, f"{label}: {text}"),
+                **options,
+            )
+        except Exception as exc:  # one broken resource must not hide the others
+            res = Result("error", EXIT_ERROR, summary=clean(f"unexpected error: {exc}"))
+        res.kind, res.name, res.namespace = res.kind or t.kind, res.name or t.name, res.namespace or t.namespace
+        results[i] = res
+
+    threads = [threading.Thread(target=run, args=(i, t), daemon=True) for i, t in enumerate(targets)]
+    for th in threads:
+        th.start()
+    for th in threads:
+        th.join()
+    return results
+
+
+def combine(results: list, skipped: list, context: str = "") -> MultiResult:
+    """One verdict for several resources: the worst outcome wins the exit code."""
+    out = MultiResult(results=results, skipped=skipped, context=context)
+    if not results:
+        out.summary = "no resource that kwait can wait for was found"
+        if skipped:
+            out.summary += " (skipped: " + ", ".join(skipped) + ")"
+        return out
+    out.outcome, out.exit_code = overall(results)
+    out.elapsed = max(r.elapsed for r in results)
+    bad = [label_of(r) for r in results if r.outcome != "ready"]
+    ready = len(results) - len(bad)
+    if bad:
+        out.summary = f"{ready} of {len(results)} resources ready; not ready: " + ", ".join(bad)
+    else:
+        out.summary = f"{len(results)} resources ready" if len(results) != 1 else "1 resource ready"
+    return out
+
+
+def format_multi(m: MultiResult) -> str:
+    """The closing text for several resources: one line per resource, then the causes of each one that is not ready."""
+    lines = []
+    if m.outcome == "ready":
+        lines.append(f"Ready after {int(m.elapsed)}s: {m.summary}.")
+    elif m.outcome == "timeout":
+        lines.append(f"Timed out after {int(m.elapsed)}s: {m.summary}.")
+    elif m.outcome == "failed":
+        lines.append(f"Failed: {m.summary}.")
+    else:
+        lines.append(f"Could not check every resource: {m.summary}.")
+    for r in m.results:
+        lines.append(f"  {r.outcome:8} {label_of(r)}  ({r.summary})")
+    for r in m.results:
+        if r.outcome in ("failed", "timeout"):
+            lines.append(f"{label_of(r)}:")
+            lines.extend("  " + line for line in format_causes(r.causes).split("\n"))
     return "\n".join(lines)
 
 

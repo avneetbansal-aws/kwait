@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import subprocess  # nosec B404 # kubectl is run with argument lists only
 import time
 from typing import Callable, Optional
@@ -11,6 +12,8 @@ from typing import Callable, Optional
 from .sanitize import clean
 
 Runner = Callable[[list], "tuple[int, str, str]"]
+
+NOT_FOUND = re.compile(r'^Error from server \(NotFound\): (\S+) "([^"]+)" not found', re.M)
 
 CALL_LIMIT = 60.0  # seconds one kubectl call may take when no deadline is set
 
@@ -28,7 +31,7 @@ def _subprocess_runner(argv: list, timeout: float = CALL_LIMIT) -> "tuple[int, s
     try:
         proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)  # nosec B603 # argument list, no shell
     except FileNotFoundError:
-        raise KubectlError("kubectl was not found on PATH")
+        raise KubectlError(f"{argv[0]} was not found on PATH")
     except subprocess.TimeoutExpired:
         raise KubectlError(f"kubectl did not answer within {timeout:.0f} seconds", deadline=timeout < CALL_LIMIT)
     return proc.returncode, proc.stdout, proc.stderr
@@ -62,7 +65,11 @@ class Kube:
             return ""
         return clean(out).strip() if rc == 0 else ""
 
-    def get(self, *args: str, namespace: Optional[str] = None) -> dict:
+    def clone(self) -> "Kube":
+        """A new Kube with the same context and runner, so each wait can keep its own deadline."""
+        return Kube(context=self.context, runner=None if self._own_runner else self.runner)
+
+    def _run(self, args: tuple, namespace: Optional[str]) -> "tuple[int, str, str]":
         argv = ["kubectl"]
         if self.context:
             argv += ["--context", self.context]
@@ -79,11 +86,14 @@ class Kube:
             argv.append(f"--request-timeout={max(1, math.ceil(limit))}s")
         argv += ["get", *args, "-o", "json"]
         try:
-            rc, out, err = _subprocess_runner(argv, limit) if self._own_runner else self.runner(argv)
+            return _subprocess_runner(argv, limit) if self._own_runner else self.runner(argv)
         except KubectlError as exc:
             if exc.deadline:
                 self.deadline_hits += 1
             raise
+
+    def get(self, *args: str, namespace: Optional[str] = None) -> dict:
+        rc, out, err = self._run(args, namespace)
         if rc != 0:
             text = (err or out).strip()
             raise KubectlError(text or "kubectl failed", not_found="NotFound" in text)
@@ -94,6 +104,41 @@ class Kube:
         if not isinstance(data, dict):
             raise KubectlError("kubectl did not return a JSON object")
         return data
+
+    def get_file(self, path: str, namespace: Optional[str] = None) -> "tuple[list, list]":
+        """Read the live objects named in a manifest with `kubectl get -f PATH -o json`.
+
+        Returns (objects, missing). `missing` holds kind/name text for objects the manifest names that the cluster
+        does not have. An empty manifest gives ([], []). Any other kubectl error is raised.
+        """
+        rc, out, err = self._run(("-f", path), namespace)
+        err = err or ""
+        if rc != 0 and "no objects passed to get" in err:
+            return [], []
+        try:
+            data = json.loads(out) if out.strip() else None
+        except ValueError:
+            data = None
+        found: list = []
+        if isinstance(data, dict):
+            items = data.get("items") if data.get("kind") == "List" else [data]
+            found = [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
+        missing = [f"{kind}/{name}" for kind, name in NOT_FOUND.findall(err)]
+        if rc != 0:
+            other = [line for line in err.splitlines() if line.strip() and not NOT_FOUND.match(line)]
+            if other or not (found or missing):
+                raise KubectlError("\n".join(other) or out.strip() or "kubectl failed")
+        return found, missing
+
+    def helm_manifest(self, release: str, namespace: str) -> str:
+        """The manifest of an installed release, from `helm get manifest`. Read only."""
+        argv = ["helm", "get", "manifest", release, "--namespace", namespace]
+        if self.context:
+            argv += ["--kube-context", self.context]
+        rc, out, err = _subprocess_runner(argv, CALL_LIMIT) if self._own_runner else self.runner(argv)
+        if rc != 0:
+            raise KubectlError((err or out).strip() or "helm failed", not_found="not found" in (err or ""))
+        return out
 
     def items(self, *args: str, namespace: Optional[str] = None) -> list:
         """Like get, but returns [] when the list cannot be read (for example RBAC)."""

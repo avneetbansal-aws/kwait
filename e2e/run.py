@@ -81,6 +81,14 @@ def limited_kubeconfig(ns, rules):
     return path
 
 
+def top_causes(data):
+    """Causes of a result. With several resources, those of the resources that have the overall outcome."""
+    if "resources" in data:
+        worst = [r for r in data["resources"] if r.get("outcome") == data.get("outcome")]
+        return [c for r in worst for c in r.get("causes") or []]
+    return data.get("causes") or []
+
+
 def crd_present(name):
     return sh(f"kubectl get crd {name}").returncode == 0
 
@@ -89,6 +97,7 @@ def run_scenario(sc, out_dir, attempt=1):
     # Each repeat gets its own namespace, because deleting the previous one finishes in the background.
     ns = "kw-" + sc["id"] + ("" if attempt == 1 else f"-r{attempt}")
     steps = []
+    files = []
     try:
         if sc["manifest"]:
             sh(f"kubectl create namespace {ns}")
@@ -110,11 +119,18 @@ def run_scenario(sc, out_dir, attempt=1):
         env.update(sc.get("env", {}))
         if sc.get("rbac_rules"):
             env["KUBECONFIG"] = limited_kubeconfig(ns, sc["rbac_rules"])
+        target = [sc["resource"]]
+        if sc.get("file"):
+            handle, file_path = tempfile.mkstemp(suffix=".yaml", prefix="kwait-e2e-")
+            with os.fdopen(handle, "w", encoding="utf-8") as f:
+                f.write(sc.get("file_manifest", sc["manifest"]).replace("{ns}", ns))
+            files.append(file_path)
+            target = ["--file", file_path]
         cmd = [
             sys.executable,
             "-m",
             "kwait",
-            sc["resource"],
+            *target,
             "-n",
             ns,
             "--json",
@@ -173,6 +189,8 @@ def run_scenario(sc, out_dir, attempt=1):
             "metrics": metrics,
         }
     finally:
+        for file_path in files:
+            os.unlink(file_path)
         for cmd in sc.get("post", []):
             sh(cmd.replace("{ns}", ns))
         sh(f"kubectl delete namespace {ns} --wait=false --ignore-not-found")
@@ -181,7 +199,7 @@ def run_scenario(sc, out_dir, attempt=1):
 def judge(sc, res):
     if "error" in res:
         return False, res["error"]
-    causes = res["data"].get("causes") or []
+    causes = top_causes(res["data"])
     top = causes[0]["code"] if causes else None
     ok = res["exit"] == sc["expect_exit"] and top == sc["expect_cause"]
     codes = [c["code"] for c in causes]
@@ -195,6 +213,10 @@ def judge(sc, res):
         ok = False
     if any(code not in codes for code in sc.get("expect_also", [])):
         ok = False
+    if "expect_resources" in sc:
+        got = {r["name"]: r["outcome"] for r in res["data"].get("resources") or []}
+        if got != sc["expect_resources"]:
+            ok = False
     return ok, ""
 
 
@@ -273,7 +295,7 @@ def main():
             res = run_scenario(sc, out, attempt)
             ok, err = judge(sc, res)
             runs.append((res, ok, err))
-            causes = (res.get("data") or {}).get("causes") or []
+            causes = top_causes(res.get("data") or {})
             suffix = "" if attempt == 1 else f"-run{attempt}"
             (out / f"{sc['id']}{suffix}.txt").write_text(
                 f"# {sc['title']}" + (f" (run {attempt} of {repeat})" if repeat > 1 else "") + "\n"
@@ -287,7 +309,7 @@ def main():
             )
         failed = [r for r in runs if not r[1]]
         res, ok, err = failed[0] if failed else runs[-1]
-        causes = (res.get("data") or {}).get("causes") or []
+        causes = top_causes(res.get("data") or {})
         row = {
             "id": sc["id"],
             "title": sc["title"],

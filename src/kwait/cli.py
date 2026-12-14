@@ -6,21 +6,34 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 from typing import Optional
 
 from . import __version__
-from .kube import Kube
+from .kube import Kube, KubectlError
 from .llm import LlmConfig, sends_key_in_clear
 from .preflight import preflight
 from .sanitize import clean
 from .summary import append as write_summary
-from .waiter import EXIT_ERROR, format_causes, wait
+from .waiter import (
+    EXIT_ERROR,
+    MultiResult,
+    combine,
+    format_causes,
+    format_multi,
+    split_objects,
+    wait,
+    wait_many,
+)
 
 EPILOG = """exit codes:
   0  ready
   1  failed (the resource reported a failure, or --fail-fast found a cause that will not clear)
   2  timed out
   3  could not run (resource not found, kubectl missing, bad arguments)
+
+With --file or --helm, kwait waits for every resource at once and the worst outcome sets the exit code:
+3 (could not check), then 1 (failed), then 2 (timed out), then 0 (all ready).
 """
 
 
@@ -31,7 +44,17 @@ def build_parser() -> argparse.ArgumentParser:
         epilog=EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    p.add_argument("resource", nargs="+", help="kind/name or kind name, for example deploy/web")
+    p.add_argument("resource", nargs="*", help="kind/name or kind name, for example deploy/web")
+    p.add_argument(
+        "-f",
+        "--file",
+        help="wait for every resource in a manifest file (read with kubectl get -f). Kinds kwait cannot judge are listed and skipped",
+    )
+    p.add_argument(
+        "--helm",
+        metavar="RELEASE",
+        help="wait for every resource of a Helm release in --namespace (read with helm get manifest)",
+    )
     p.add_argument("-n", "--namespace", default="default", help="namespace (default: default)")
     p.add_argument("--context", help="kubectl context (default: current context)")
     p.add_argument("--timeout", type=float, default=300, help="seconds to wait (default: 300)")
@@ -82,22 +105,73 @@ def dash_value(args: argparse.Namespace) -> Optional[str]:
     """
     named = [("resource", v) for v in args.resource]
     named += [("namespace", args.namespace), ("context", args.context), ("--llm-service", args.llm_service)]
+    named += [("--file", args.file), ("--helm", args.helm)]
     for label, value in named:
         if value and value.startswith("-"):
             return f"{label} value {value!r} starts with a dash"
     return None
 
 
+def wait_for_manifest(args: argparse.Namespace, kube: Kube, say, context: str) -> MultiResult:
+    """Read the resources from --file or --helm, wait for all of them, and combine the results."""
+    tmp = ""
+    try:
+        path = args.file
+        if args.helm:
+            handle, tmp = tempfile.mkstemp(suffix=".yaml", prefix="kwait-helm-")
+            with os.fdopen(handle, "w", encoding="utf-8") as f:
+                f.write(kube.helm_manifest(args.helm, args.namespace))
+            path = tmp
+        objects, missing = kube.get_file(path, args.namespace)
+    except KubectlError as exc:
+        return MultiResult(summary=clean(exc), context=context)
+    finally:
+        if tmp:
+            os.unlink(tmp)
+    targets, skipped = split_objects(objects, missing, args.namespace)
+    if skipped:
+        say("Skipped, kwait has no readiness rule for: " + ", ".join(skipped))
+    if not targets:
+        return combine([], skipped, context)
+    results = wait_many(
+        kube,
+        targets,
+        args.namespace,
+        timeout=args.timeout,
+        interval=args.interval,
+        stall=args.stall,
+        endpoints=args.endpoints,
+        fail_fast=args.fail_fast,
+        settle=args.settle,
+        progress=say,
+        report=say,
+        context=args.context,
+    )
+    return combine(results, skipped, context)
+
+
 def main(argv: Optional[list] = None, kube: Optional[Kube] = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
     problem = dash_value(args)
     if problem:
         print(f"kwait: {problem}. Values passed to kubectl must not start with -", file=sys.stderr)
         return EXIT_ERROR
+    many = bool(args.file or args.helm)
+    if not many and not args.resource:
+        parser.error("the following arguments are required: resource, or --file, or --helm")
+    if many and (args.resource or (args.file and args.helm) or args.llm_url or args.llm_service):
+        print(
+            "kwait: --file and --helm cannot be combined with a resource, with each other, or with the --llm options",
+            file=sys.stderr,
+        )
+        return EXIT_ERROR
     if len(args.resource) > 2:
         print("kwait: give one resource, for example deploy/web", file=sys.stderr)
         return EXIT_ERROR
-    resource = args.resource[0] if len(args.resource) == 1 else f"{args.resource[0]}/{args.resource[1]}"
+    resource = ""
+    if args.resource:
+        resource = args.resource[0] if len(args.resource) == 1 else f"{args.resource[0]}/{args.resource[1]}"
     if args.llm_url and args.llm_service:
         print("kwait: use either --llm-url or --llm-service, not both", file=sys.stderr)
         return EXIT_ERROR
@@ -151,6 +225,16 @@ def main(argv: Optional[list] = None, kube: Optional[Kube] = None) -> int:
             say(f"Failed: {result.kind.lower()}/{result.name} ({result.summary})")
             say(format_causes(result.causes))
         return result.exit_code
+
+    if many:
+        multi = wait_for_manifest(args, kube, say, context or "")
+        if args.json:
+            print(json.dumps(multi.as_dict(), indent=2))
+        elif not multi.results:
+            print(clean(f"kwait: {multi.summary}"), file=sys.stderr)
+        else:
+            say(format_multi(multi))
+        return multi.exit_code
 
     result = wait(
         kube,

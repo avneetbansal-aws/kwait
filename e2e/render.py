@@ -70,17 +70,17 @@ def main():
         "| Scenario | Expected (exit code, first cause) | " + " | ".join(f"Actual on {h}" for h in heads) + " |",
         "| --- | --- | " + " | ".join("---" for _ in heads) + " |",
     ]
-    base = runs[0][1]["scenarios"]
+    base = max((r[1]["scenarios"] for r in runs), key=len)
+    by_ids = [{row["id"]: row for row in r[1]["scenarios"]} for r in runs]
     for i, row in enumerate(base):
         link = f"[{row['title']}](e2e/{runs[len(runs) // 2][0]}/{row['id']}.txt)"
-        cells = [cell_actual(r[1]["scenarios"][i]) for r in runs]
+        cells = [cell_actual(by_id[row["id"]]) if row["id"] in by_id else "not run" for by_id in by_ids]
         lines.append(f"| {link} | {cell_expected(row['expected'])} | " + " | ".join(cells) + " |")
-    total = len(base)
     matched = [sum(1 for r in run["scenarios"] if r["status"] == "match") for _, run in runs]
     skipped = [sum(1 for r in run["scenarios"] if r["status"] == "skipped") for _, run in runs]
     summary = ", ".join(
-        f"{m} of {total - s} run on {h}" + (f" ({s} heavy skipped)" if s else "")
-        for m, s, h in zip(matched, skipped, heads)
+        f"{m} of {len(run['scenarios']) - s} run on {h}" + (f" ({s} heavy skipped)" if s else "")
+        for m, s, h, (_, run) in zip(matched, skipped, heads, runs)
     )
     kubectl = runs[0][1]["versions"]["client"]
     block = "\n".join(

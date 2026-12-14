@@ -1,5 +1,6 @@
 """Import checks for the dynamic scenario set; no cluster needed."""
 
+import json
 import sys
 from pathlib import Path
 
@@ -27,3 +28,30 @@ def test_dynamic_ids_unique_and_not_in_default_set():
 
 def test_default_scenario_list_unchanged():
     assert len(SCENARIOS) == 37
+
+
+def test_file_scenarios_say_which_outcome_each_resource_should_have():
+    files = [sc for sc in SCENARIOS if sc.get("file")]
+    assert {sc["id"] for sc in files} == {"file-two-resources", "file-missing-resource"}
+    for sc in files:
+        assert sc["expect_resources"]
+
+
+def test_pipeline_record_reads_the_cause_from_a_multi_resource_result(tmp_path):
+    from pipeline_record import parse
+
+    body = {
+        "outcome": "timeout",
+        "resources": [
+            {"name": "web", "outcome": "ready", "causes": []},
+            {"name": "api", "outcome": "timeout", "causes": [{"code": "image-pull", "title": "t", "evidence": "e"}]},
+        ],
+    }
+    gate = tmp_path / "release-upgrade-broken.txt"
+    gate.write_text(
+        "# title\n# expected: exit 2, first cause image-pull\n# actual:   exit 2, first cause image-pull\n\n"
+        "## progress and explanations (stderr)\n## result (stdout)\n" + json.dumps(body),
+        encoding="utf-8",
+    )
+    row = parse(gate)
+    assert row["status"] == "match" and row["actual"]["cause_title"] == "t"

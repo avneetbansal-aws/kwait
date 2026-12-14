@@ -1,5 +1,5 @@
 """Build results.json for the pipeline gate run from the <id>.txt files written by e2e/pipeline/gate.sh.
-Usage: python e2e/pipeline_record.py <dir> <helm version>
+Usage: python e2e/pipeline_record.py <dir> <helm version> [comma separated gate ids]
 Writes <dir>/results.json in the same schema as e2e/run.py and exits 1 when any gate differs from its expectation.
 """
 
@@ -24,7 +24,12 @@ def parse(path):
         data = json.loads(stdout)
     except ValueError:
         data = {}
-    causes = data.get("causes") or []
+    resources = data.get("resources")
+    causes = data.get("causes") or (
+        [c for r in resources if r.get("outcome") == data.get("outcome") for c in r.get("causes") or []]
+        if resources
+        else []
+    )
     cause = lambda v: None if v == "none" else v  # noqa: E731
     row = {
         "id": path.stem,
@@ -51,6 +56,7 @@ def parse(path):
 def main():
     out = Path(sys.argv[1])
     helm = sys.argv[2] if len(sys.argv) > 2 else "unknown"
+    order = sys.argv[3].split(",") if len(sys.argv) > 3 else ORDER
     kv = subprocess.run(["kubectl", "version", "-o", "json"], capture_output=True, text=True)  # nosec B603 B607
     try:
         d = json.loads(kv.stdout)
@@ -58,11 +64,11 @@ def main():
     except Exception:
         versions = {"client": "unknown", "server": "unknown"}
     versions["helm"] = helm
-    rows = [parse(out / f"{i}.txt") for i in ORDER if (out / f"{i}.txt").exists()]
-    missing = [i for i in ORDER if not (out / f"{i}.txt").exists()]
+    rows = [parse(out / f"{i}.txt") for i in order if (out / f"{i}.txt").exists()]
+    missing = [i for i in order if not (out / f"{i}.txt").exists()]
     (out / "results.json").write_text(json.dumps({"versions": versions, "scenarios": rows}, indent=2), encoding="utf-8")
     bad = [r["id"] for r in rows if r["status"] != "match"] + missing
-    print(f"{len(ORDER) - len(bad)} of {len(ORDER)} gates matched the expected result")
+    print(f"{len(order) - len(bad)} of {len(order)} gates matched the expected result")
     for b in bad:
         print(f"MISMATCH {b}")
     return 1 if bad else 0
