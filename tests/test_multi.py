@@ -71,6 +71,10 @@ class Multi(Cluster):
                 for m in self.file_missing
             )
             body = {"apiVersion": "v1", "kind": "List", "items": self.file_objects}
+            if "--ignore-not-found" in argv:
+                return 0, json.dumps(body), ""
+            if err:  # kubectl prints none of the existing objects when one is missing
+                return 1, "", err
             return (1 if err else 0), json.dumps(body), err
         first = argv[argv.index("get") + 1] if "get" in argv else ""
         if "/" in first and first.split("/")[0].lower() != "missing":
@@ -288,11 +292,22 @@ def test_values_that_start_with_a_dash_are_refused(capsys, argv):
 
 def test_get_file_parses_a_single_object_and_not_found_lines():
     def runner(argv):
-        return 1, json.dumps(deployment("web")), 'Error from server (NotFound): deployments.apps "gone" not found\n'
+        if "--ignore-not-found" in argv:
+            return 0, json.dumps(deployment("web")), ""
+        return 1, "", 'Error from server (NotFound): deployments.apps "gone" not found\n'
 
     objects, missing = Kube(runner=runner).get_file("a.yaml", NS)
     assert [o["metadata"]["name"] for o in objects] == ["web"]
     assert missing == ["deployments.apps/gone"]
+
+
+def test_get_file_keeps_objects_kubectl_does_print_next_to_a_not_found_error():
+    def runner(argv):
+        assert "--ignore-not-found" not in argv
+        return 1, json.dumps(deployment("web")), 'Error from server (NotFound): deployments.apps "gone" not found\n'
+
+    objects, missing = Kube(runner=runner).get_file("a.yaml", NS)
+    assert [o["metadata"]["name"] for o in objects] == ["web"] and missing == ["deployments.apps/gone"]
 
 
 def test_get_file_raises_on_other_errors():

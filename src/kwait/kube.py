@@ -128,7 +128,24 @@ class Kube:
             other = [line for line in err.splitlines() if line.strip() and not NOT_FOUND.match(line)]
             if other or not (found or missing):
                 raise KubectlError("\n".join(other) or out.strip() or "kubectl failed")
+            if missing and not found:
+                # Seen on kind v1.30 to v1.37: when one object is missing, kubectl prints none of the others. Read the
+                # objects that exist with --ignore-not-found, which leaves the missing ones out without an error.
+                return self.get_file_existing(path, namespace), missing
         return found, missing
+
+    def get_file_existing(self, path: str, namespace: Optional[str] = None) -> list:
+        rc, out, err = self._run(("-f", path, "--ignore-not-found"), namespace)
+        if rc != 0:
+            raise KubectlError((err or out).strip() or "kubectl failed")
+        try:
+            data = json.loads(out) if out.strip() else None
+        except ValueError:
+            raise KubectlError("kubectl did not return JSON")
+        if not isinstance(data, dict):
+            return []
+        items = data.get("items") if data.get("kind") == "List" else [data]
+        return [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
 
     def helm_manifest(self, release: str, namespace: str) -> str:
         """The manifest of an installed release, from `helm get manifest`. Read only."""
