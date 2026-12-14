@@ -46,8 +46,15 @@ jobs:
             echo "Unexpected tag format" >&2
             exit 1
           fi
-          git fetch --depth=1 origin "refs/tags/${TAG}:refs/tags/${TAG}"
+          # --force: on a tag push, actions/checkout has already created this tag locally
+          git fetch --force --depth=1 origin "refs/tags/${TAG}:refs/tags/${TAG}"
           git checkout --detach "refs/tags/${TAG}"
+          head_sha="$(git rev-parse HEAD)"
+          tag_sha="$(git rev-parse "refs/tags/${TAG}^{commit}")"
+          if [ "$head_sha" != "$tag_sha" ]; then
+            echo "Checked out ${head_sha} but ${TAG} points at ${tag_sha}" >&2
+            exit 1
+          fi
       - name: Refuse to touch an existing release
         if: ${{ env.DRY_RUN != 'true' }}
         run: |
@@ -176,8 +183,15 @@ jobs:
             echo "Unexpected tag format" >&2
             exit 1
           fi
-          git fetch --depth=1 origin "refs/tags/${TAG}:refs/tags/${TAG}"
+          # --force: on a tag push, actions/checkout has already created this tag locally
+          git fetch --force --depth=1 origin "refs/tags/${TAG}:refs/tags/${TAG}"
           git checkout --detach "refs/tags/${TAG}"
+          head_sha="$(git rev-parse HEAD)"
+          tag_sha="$(git rev-parse "refs/tags/${TAG}^{commit}")"
+          if [ "$head_sha" != "$tag_sha" ]; then
+            echo "Checked out ${head_sha} but ${TAG} points at ${tag_sha}" >&2
+            exit 1
+          fi
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
       - name: Build the image and run it
         env:
