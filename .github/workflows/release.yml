@@ -393,6 +393,9 @@ jobs:
   update-manifest:
     name: Open a pull request with the new krew manifest
     needs: [upload]
+    # Non-blocking: opening a pull request needs the repository setting that lets Actions create pull requests,
+    # which is off. Until it is turned on, update plugins/wait-explain.yaml by hand after a release (RELEASING.md).
+    continue-on-error: true
     if: ${{ github.event_name == 'push' || !inputs.dry_run }}
     permissions:
       contents: write # create the branch and the commit through the API

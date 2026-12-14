@@ -2,7 +2,7 @@
 
 All notable changes are listed here. The format follows Keep a Changelog and the project uses Semantic Versioning. Before 1.0, explanation wording and JSON fields may change in a minor version. Exit codes 0 to 3 are the stable interface.
 
-## 0.2.1 - unreleased
+## 0.2.1 - 2026-12-14
 ### Added
 - A unit test and a kind scenario (schedule-and-probe) for a rollout where one pod cannot be scheduled because of required pod anti-affinity and another pod runs but fails its readiness probe. The scheduling cause ranks first and the probe failure is listed after it. The ranking needed no change.
 - `--progress-timeout SECONDS` ends the wait with exit 2 when the observed state has not changed for that long, separate from `--timeout`. It is off by default.
