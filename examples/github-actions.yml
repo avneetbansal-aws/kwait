@@ -20,7 +20,7 @@ jobs:
 
       # Option 1: the reusable action.
       - name: Wait for the rollout
-        uses: avneetbansal-aws/kwait@v0.1.4
+        uses: avneetbansal-aws/kwait@v0.2.0
         with:
           resource: deployment/web
           namespace: shop
