@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import subprocess  # nosec B404 # kubectl is run with argument lists only
 import time
@@ -16,6 +17,29 @@ Runner = Callable[[list], "tuple[int, str, str]"]
 NOT_FOUND = re.compile(r'^Error from server \(NotFound\): (\S+) "([^"]+)" not found', re.M)
 
 CALL_LIMIT = 60.0  # seconds one kubectl call may take when no deadline is set
+HIDDEN_ENV: set = set()  # names of environment variables that child processes must not inherit (the API key)
+# Options kwait itself passes to `kubectl get`. A value that follows one of the value options may start with a dash.
+_FLAGS = {"-A", "--ignore-not-found"}
+_VALUE_FLAGS = {"-l", "-f", "--field-selector"}
+
+
+def child_env() -> Optional[dict]:
+    """The environment for kubectl, helm and port-forward: the inherited one without the hidden variables."""
+    if not HIDDEN_ENV:
+        return None
+    return {k: v for k, v in os.environ.items() if k not in HIDDEN_ENV}
+
+
+def check_args(args: tuple) -> None:
+    """Refuse a positional value that starts with a dash, so cluster text cannot turn into a kubectl option."""
+    follows_option = False
+    for arg in args:
+        if follows_option:
+            follows_option = False
+        elif arg in _VALUE_FLAGS:
+            follows_option = True
+        elif arg.startswith("-") and arg not in _FLAGS:
+            raise KubectlError(f"refusing to pass {clean(arg)!r} to kubectl: a name must not start with a dash")
 
 
 class KubectlError(Exception):
@@ -30,7 +54,7 @@ class KubectlError(Exception):
 def _subprocess_runner(argv: list, timeout: float = CALL_LIMIT) -> "tuple[int, str, str]":
     try:
         proc = subprocess.run(  # nosec B603 # argument list, no shell
-            argv, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout
+            argv, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, env=child_env()
         )
     except FileNotFoundError:
         raise KubectlError(f"{argv[0]} was not found on PATH")
@@ -72,6 +96,7 @@ class Kube:
         return Kube(context=self.context, runner=None if self._own_runner else self.runner)
 
     def _run(self, args: tuple, namespace: Optional[str]) -> "tuple[int, str, str]":
+        check_args(args)
         argv = ["kubectl"]
         if self.context:
             argv += ["--context", self.context]

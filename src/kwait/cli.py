@@ -13,6 +13,7 @@ from typing import Optional
 from urllib.parse import urlparse
 
 from . import __version__
+from . import kube as kube_module
 from .kube import Kube, KubectlError
 from .llm import LlmConfig, sends_key_in_clear
 from .preflight import preflight
@@ -44,8 +45,16 @@ With --file or --helm, kwait waits for every resource at once and the worst outc
 """
 
 
+class _Parser(argparse.ArgumentParser):
+    """Usage errors exit 3, the code for "could not run", so a typo in CI is not read as a timeout (exit 2)."""
+
+    def error(self, message: str):
+        self.print_usage(sys.stderr)
+        self.exit(EXIT_ERROR, f"{self.prog}: error: {message}\n")
+
+
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(
+    p = _Parser(
         prog="kwait",
         description="Wait until a Kubernetes resource is ready. When it is not, say why.",
         epilog=EPILOG,
@@ -272,6 +281,7 @@ def main(argv: Optional[list] = None, kube: Optional[Kube] = None) -> int:
         key = ""
         if args.api_key_env:
             key = os.environ.get(args.api_key_env, "")
+            kube_module.HIDDEN_ENV.add(args.api_key_env)
             if not key:
                 print(f"kwait: environment variable {args.api_key_env} is not set", file=sys.stderr)
                 return EXIT_ERROR
