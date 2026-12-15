@@ -303,7 +303,7 @@ def test_file_and_helm_cannot_be_combined_with_other_targets(capsys, argv):
 def test_a_target_is_still_required():
     with pytest.raises(SystemExit) as exc:
         cli.main(["-n", NS])
-    assert exc.value.code == 2
+    assert exc.value.code == 3
 
 
 @pytest.mark.parametrize("argv", [["--file=-x"], ["--helm=-x"]])

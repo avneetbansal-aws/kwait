@@ -9,7 +9,15 @@ import re
 _CONTROL = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u2028\u2029]")
 # Bidirectional marks and overrides (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) and zero-width characters
 # (U+200B to U+200D, U+2060, U+FEFF) change how a log line reads without changing what it contains.
-_INVISIBLE = re.compile("[\u061c\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]")
+# Also removed: the soft hyphen, the combining grapheme joiner, Hangul and Mongolian fillers, variation selectors and the
+# tag characters U+E0000 to U+E007F, which can carry hidden text to a reader or to a model that reads the log.
+_INVISIBLE = re.compile(
+    "[\u00ad\u034f\u061c\u115f\u1160\u180e\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\u3164\ufe00-\ufe0f\ufeff\uffa0"
+    "\U000e0000-\U000e007f]"
+)
+# A line that starts with a GitHub Actions workflow command (`::error::`, `::add-mask::`, `##[group]`) is read by the runner
+# as a command. A space is put inside the marker so cluster text on its own line cannot act as one.
+_COMMAND = re.compile(r"^([ \t]*)(::(?=[A-Za-z-]+[ :])|##(?=\[))", re.M)
 # A complete escape sequence is removed together with its payload, so the text does not keep "[31m" or a title.
 _SEQUENCE = re.compile(
     "(?:\x1b\\][^\x07\x1b]*(?:\x07|\x1b\\\\|$))"  # OSC, ended by BEL or ST
@@ -19,4 +27,5 @@ _SEQUENCE = re.compile(
 
 def clean(text: object) -> str:
     """Return text without terminal control characters. Tab and newline stay."""
-    return _INVISIBLE.sub("", _CONTROL.sub("", _SEQUENCE.sub("", str(text))))
+    text = _INVISIBLE.sub("", _CONTROL.sub("", _SEQUENCE.sub("", str(text))))
+    return _COMMAND.sub(lambda m: m.group(1) + m.group(2)[0] + " " + m.group(2)[1:], text)

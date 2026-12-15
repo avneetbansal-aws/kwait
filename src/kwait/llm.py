@@ -22,6 +22,7 @@ from typing import Optional
 from urllib.parse import quote, quote_plus, urlparse
 
 from .diagnose import Cause
+from .kube import child_env
 from .sanitize import clean
 
 PROMPT = "Reply with the single word: ready"
@@ -405,7 +406,7 @@ class PortForward:
             + (["--context", self.context] if self.context else [])
             + ["-n", self.namespace, "port-forward", self.target, f"{self.local}:{self.port}", "--address", "127.0.0.1"]
         )
-        self.proc = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # nosec B603 # argument list, no shell
+        self.proc = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=child_env())  # nosec B603 # argument list, no shell
         self.started = time.monotonic()
         time.sleep(1.0)
 

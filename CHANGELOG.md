@@ -29,6 +29,13 @@ All notable changes are listed here. The format follows Keep a Changelog and the
 - A suspended Job says so in its summary and in the explanation (cause `job-suspended`), and a paused Deployment is named in the explanation (cause `deployment-paused`) (#18, #32).
 - A resource that is ready from the first poll ends as ready when `--timeout` is shorter than the settle period or `minReadySeconds`; the settle period is cut to `--timeout` (#14).
 - A single-resource wait for a built-in kind with no readiness rule exits 3 at once with a message instead of running to the timeout. A PersistentVolumeClaim (Bound) and a Namespace (Active) have rules (#17).
+### Security
+- A name taken from a cluster object, for example a volume claim name in a pod spec, is not passed to `kubectl get` when it starts with a dash, so cluster text cannot add a kubectl option.
+- A line of cluster text that starts with a GitHub Actions workflow command (`::error::`, `::add-mask::`, `##[group]`) gets a space inside the marker, so it is not run in a CI log.
+- The soft hyphen, filler characters, variation selectors and tag characters (U+E0000 to U+E007F) are removed from cluster text with the other invisible characters.
+- The variable named by `--api-key-env` is removed from the environment of `kubectl`, `helm` and `kubectl port-forward`.
+- A usage error of the command line (an unknown option, a missing resource) exits 3, as the exit code table says, not 2, which is the code for a timeout.
+- SECURITY.md describes the untrusted-input rules, the reads of `--preflight`, `--helm` and `--file`, and the kubeconfig and `package` trust.
 ## 0.2.1 - 2026-12-14
 ### Added
 - A unit test and a kind scenario (schedule-and-probe) for a rollout where one pod cannot be scheduled because of required pod anti-affinity and another pod runs but fails its readiness probe. The scheduling cause ranks first and the probe failure is listed after it. The ranking needed no change.
