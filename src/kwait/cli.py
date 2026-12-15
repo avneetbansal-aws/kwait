@@ -24,6 +24,7 @@ from .waiter import (
     combine,
     format_causes,
     format_multi,
+    parse_manifest,
     split_objects,
     wait,
     wait_many,
@@ -148,24 +149,58 @@ def bad_number(args: argparse.Namespace) -> Optional[str]:
 
 def wait_for_manifest(args: argparse.Namespace, kube: Kube, say, context: str) -> MultiResult:
     """Read the resources from --file or --helm, wait for all of them, and combine the results."""
-    tmp = ""
+    tmps: list = []
+
+    def save(text: str) -> str:
+        # stdin can be read once and get_file may call kubectl twice, so the text is kept in a temporary file
+        handle, name = tempfile.mkstemp(suffix=".yaml", prefix="kwait-helm-" if args.helm else "kwait-stdin-")
+        tmps.append(name)
+        with os.fdopen(handle, "w", encoding="utf-8") as f:
+            f.write(text)
+        return name
+
+    docs: list = []
     try:
-        path = args.file
-        if args.helm or args.file == "-":
-            # stdin can be read once and get_file may call kubectl twice, so the text is kept in a temporary file
-            text = kube.helm_manifest(args.helm, args.namespace) if args.helm else sys.stdin.read()
-            handle, tmp = tempfile.mkstemp(suffix=".yaml", prefix="kwait-helm-" if args.helm else "kwait-stdin-")
-            with os.fdopen(handle, "w", encoding="utf-8") as f:
-                f.write(text)
-            path = tmp
-        # Without -n, kubectl reads each object in the namespace its manifest names. With -n it requires them all in it.
-        objects, missing = kube.get_file(path, args.namespace if args.helm else args.namespace_given)
+        path, text = args.file, ""
+        if args.helm:
+            text = kube.helm_manifest(args.helm, args.namespace)
+        elif args.file == "-":
+            text = sys.stdin.read()
+        else:
+            try:
+                with open(args.file, encoding="utf-8") as f:
+                    text = f.read()
+            except (OSError, ValueError):
+                text = ""
+        docs = parse_manifest(text)
+        if args.helm:
+            # The release namespace finds the release. Each object has its own namespace from its manifest, and kubectl
+            # refuses -n when an object names another one. So the objects that name a namespace are read without -n,
+            # and -n goes only with the objects that name none (kubectl ignores it for cluster-scoped objects).
+            named = [d for d in docs if d.namespace]
+            unnamed = [d for d in docs if not d.namespace]
+            groups = []
+            for members, ns in ((named, None), (unnamed, args.namespace)):
+                if members:
+                    groups.append((save("---\n".join(d.text for d in members)), ns))
+            if not groups:
+                groups = [(save(text), args.namespace)]
+            objects, missing = [], []
+            for group_path, ns in groups:
+                found, gone = kube.get_file(group_path, ns)
+                objects += found
+                missing += gone
+        else:
+            if args.file == "-":
+                path = save(text)
+            # Without -n, kubectl reads each object in the namespace its manifest names. With -n it requires them all in it.
+            objects, missing = kube.get_file(path, args.namespace_given)
     except KubectlError as exc:
         return MultiResult(summary=clean(exc), context=context)
     finally:
-        if tmp:
-            os.unlink(tmp)
-    targets, skipped = split_objects(objects, missing, args.namespace)
+        for name in tmps:
+            os.unlink(name)
+    targets, skipped = split_objects(objects, missing, args.namespace, docs)
     if skipped:
         say("Skipped, kwait has no readiness rule for: " + ", ".join(skipped))
     if not targets:

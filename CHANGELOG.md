@@ -4,6 +4,7 @@ All notable changes are listed here. The format follows Keep a Changelog and the
 
 ## 0.2.2 - 2026-12-14
 ### Fixed
+- `--helm` no longer passes the release namespace as -n to kubectl for objects whose manifest names another namespace. Each object is reported in its own namespace, the release namespace applies only to objects that name none, and a cluster-scoped object has no namespace, with `--file` and `--helm` alike (#45).
 - Argo Rollouts: a Rollout is judged by status.phase. Paused and Progressing wait, Degraded fails, Healthy is ready. A string status.observedGeneration older than metadata.generation counts as not yet observed (#23).
 - Crossplane: Ready=True with Synced=False is not ready, and the Synced message is shown as a cause (#21).
 - A Ready or Available condition whose observedGeneration is older than metadata.generation is not treated as current, for example on a cert-manager Certificate (#22).
