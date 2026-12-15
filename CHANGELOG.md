@@ -2,6 +2,12 @@
 
 All notable changes are listed here. The format follows Keep a Changelog and the project uses Semantic Versioning. Before 1.0, explanation wording and JSON fields may change in a minor version. Exit codes 0 to 3 are the stable interface.
 
+## 0.2.2 - unreleased
+
+### Fixed
+
+- A native sidecar (an init container with `restartPolicy: Always`, Kubernetes 1.29 and later) that is running but not ready, or not started, is named in the explanation (cause code `probe-failing`). The pod summary counts the sidecar, so a pod held back by it no longer reads `1/1 containers ready`. Kind scenario `sidecar-not-ready`. (#33)
+
 ## 0.2.1 - 2026-12-14
 ### Added
 - A unit test and a kind scenario (schedule-and-probe) for a rollout where one pod cannot be scheduled because of required pod anti-affinity and another pod runs but fails its readiness probe. The scheduling cause ranks first and the probe failure is listed after it. The ranking needed no change.

@@ -274,6 +274,26 @@ SCENARIOS = [
         expect_cause="probe-failing",
     ),
     dict(
+        id="sidecar-not-ready",
+        title="Native sidecar readiness probe path returns 404 (Kubernetes 1.29 and later)",
+        kind="pod",
+        manifest=deployment(
+            "web",
+            command="""        command: ["sleep", "3600"]
+""",
+            extra_pod="""      initContainers:
+      - name: proxy
+        image: nginx:1.27
+        restartPolicy: Always
+        readinessProbe: {httpGet: {path: /nope, port: 80}, periodSeconds: 3}
+""",
+        ),
+        resource="deployment/web",
+        timeout=60,
+        expect_exit=2,
+        expect_cause="probe-failing",
+    ),
+    dict(
         id="cpu-too-big",
         title="Pod requests 1000 CPUs",
         kind="scheduling",

@@ -485,8 +485,8 @@ def _memory_limit(container: Optional[dict]) -> str:
     return limit if isinstance(limit, str) else ""
 
 
-def _probe_text(container: dict) -> str:
-    probe = section(container, "readinessProbe")
+def _probe_text(container: dict, kind: str = "readiness") -> str:
+    probe = section(container, f"{kind}Probe")
     if "httpGet" in probe:
         http = section(probe, "httpGet")
         return f"HTTP GET {http.get('path', '/')} on port {http.get('port')}"
@@ -595,24 +595,43 @@ def _container_causes(pod: dict, events: list) -> list:
     if causes:
         return causes
     # All containers run but at least one is not ready: look at the readiness probe.
+    # A native sidecar (init container with restartPolicy Always) counts toward Pod readiness and holds the pod back
+    # until it has started, so it is checked too.
+    sidecar_names = {n for n, c in _init_specs(pod).items() if c.get("restartPolicy") == "Always"}
     not_ready = [
         cs for cs in dicts(status, "containerStatuses") if not cs.get("ready") and "running" in section(cs, "state")
     ]
-    if status.get("phase") == "Running" and not_ready:
-        cname = _container_name(not_ready[0])
+    not_ready += [
+        cs
+        for cs in dicts(status, "initContainerStatuses")
+        if _container_name(cs) in sidecar_names and not cs.get("ready") and "running" in section(cs, "state")
+    ]
+    sidecar_held = bool(not_ready) and _container_name(not_ready[0]) in sidecar_names
+    if not_ready and (status.get("phase") == "Running" or sidecar_held):
+        first = not_ready[0]
+        cname = _container_name(first)
+        probe_kind = "Startup" if cname in sidecar_names and not first.get("started") else "Readiness"
         fail = [
             e
             for e in events
-            if e.get("reason") == "Unhealthy" and _involved(e) == name and "Readiness" in e.get("message", "")
+            if e.get("reason") == "Unhealthy" and _involved(e) == name and probe_kind in e.get("message", "")
         ]
-        probe = _probe_text(specs.get(cname) or {})
+        probe = _probe_text({**specs, **_init_specs(pod)}.get(cname) or {}, probe_kind.lower())
         if fail:
             last_event = sorted(fail, key=lambda e: e.get("lastTimestamp") or e.get("eventTime") or "")[-1]
             evidence = f'container "{cname}" ({probe or "probe"}): {_clip(last_event.get("message", ""))}'
+        elif cname in sidecar_names:
+            evidence = f'sidecar "{cname}" is running but not {"started" if probe_kind == "Startup" else "Ready"}'
+            evidence += f" ({probe})" if probe else ""
         else:
             evidence = f'container "{cname}" is running but not Ready' + (f" ({probe})" if probe else "")
-        causes.append(Cause("probe-failing", "The readiness probe is failing", evidence, [name]))
+        title = f"The {probe_kind.lower()} probe is failing"
+        causes.append(Cause("probe-failing", title, evidence, [name]))
     return causes
+
+
+def _init_specs(pod: dict) -> dict:
+    return {c["name"]: c for c in dicts(section(pod, "spec"), "initContainers") if isinstance(c.get("name"), str)}
 
 
 def _n(value) -> int:

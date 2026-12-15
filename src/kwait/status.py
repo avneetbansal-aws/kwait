@@ -127,7 +127,14 @@ def _pod(obj: dict) -> Status:
         return Status(READY, "pod completed")
     if phase == "Failed":
         return Status(FAILED, "pod failed", st.get("reason", ""))
-    cs = st.get("containerStatuses") or []
+    cs = list(st.get("containerStatuses") or [])
+    # A native sidecar (init container with restartPolicy Always) counts toward Pod readiness.
+    sidecars = {
+        c.get("name")
+        for c in (section(obj, "spec").get("initContainers") or [])
+        if isinstance(c, dict) and c.get("restartPolicy") == "Always"
+    }
+    cs += [c for c in (st.get("initContainerStatuses") or []) if isinstance(c, dict) and c.get("name") in sidecars]
     ready = sum(1 for c in cs if c.get("ready"))
     summary = f"{phase}, {ready}/{len(cs)} containers ready"
     if phase == "Running" and condition(obj, "Ready").get("status") == "True":
