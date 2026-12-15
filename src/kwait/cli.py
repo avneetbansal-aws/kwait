@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 from typing import Optional
+from urllib.parse import urlparse
 
 from . import __version__
 from .kube import Kube, KubectlError
@@ -158,7 +159,17 @@ def wait_for_manifest(args: argparse.Namespace, kube: Kube, say, context: str) -
     return combine(results, skipped, context)
 
 
+def _safe_streams() -> None:
+    """Printing cluster text must not raise on a console or pipe that cannot encode it (for example cp1252)."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")  # type: ignore[union-attr]
+        except (AttributeError, ValueError, OSError):
+            pass
+
+
 def main(argv: Optional[list] = None, kube: Optional[Kube] = None) -> int:
+    _safe_streams()
     parser = build_parser()
     args = parser.parse_args(argv)
     problem = dash_value(args)
@@ -180,6 +191,9 @@ def main(argv: Optional[list] = None, kube: Optional[Kube] = None) -> int:
     resource = ""
     if args.resource:
         resource = args.resource[0] if len(args.resource) == 1 else f"{args.resource[0]}/{args.resource[1]}"
+    if args.llm_url and urlparse(args.llm_url).scheme not in ("http", "https"):
+        print("kwait: --llm-url must start with http:// or https://", file=sys.stderr)
+        return EXIT_ERROR
     if args.llm_url and args.llm_service:
         print("kwait: use either --llm-url or --llm-service, not both", file=sys.stderr)
         return EXIT_ERROR

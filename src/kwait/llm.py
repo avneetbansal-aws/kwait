@@ -8,6 +8,7 @@ The ladder has three rungs. Each rung needs the one below it.
 
 from __future__ import annotations
 
+import http.client
 import ipaddress
 import json
 import re
@@ -140,6 +141,10 @@ def _request(method: str, url: str, key: str, body: Optional[dict], timeout: flo
             return resp.status, _redact(resp.read(MAX_BODY).decode("utf-8", "replace"), key)
     except urllib.error.HTTPError as exc:
         return exc.code, _redact(exc.read(MAX_BODY).decode("utf-8", "replace"), key)
+    except http.client.HTTPException:
+        raise urllib.error.URLError(
+            "the server did not answer with HTTP; check that the URL scheme (http or https) and the port are right"
+        )
 
 
 MIN_SUBSTRING_KEY = 8
@@ -243,7 +248,9 @@ def probe(cfg: LlmConfig, base: str) -> Rung:
             cause=Cause(code, title, f"GET {base}/models returned HTTP {status}: {msg}"),
         )
     try:
-        listed = [m.get("id", "") for m in json.loads(text).get("data", []) if isinstance(m, dict)]
+        data = json.loads(text).get("data")
+        data = data if isinstance(data, list) else []
+        listed = [m["id"] for m in data if isinstance(m, dict) and isinstance(m.get("id"), str) and m["id"]]
     except (ValueError, AttributeError):
         listed = []
     if not listed:
