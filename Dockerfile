@@ -7,8 +7,8 @@
 ARG PYTHON_IMAGE=python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 FROM ${PYTHON_IMAGE} AS build
-ARG KUBECTL_VERSION=v1.35.0
-ARG KUBECTL_SHA256_AMD64=a2e984a18a0c063279d692533031c1eff93a262afcc0afdc517375432d060989
+ARG KUBECTL_VERSION=v1.35.12
+ARG KUBECTL_SHA256_AMD64=8f92535a14b567adbda5b48f8192105ad42f53027d9b5f9edb869451809917e6
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl ca-certificates \
     && test "$(dpkg --print-architecture)" = "amd64" \
