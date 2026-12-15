@@ -2,7 +2,7 @@
 
 All notable changes are listed here. The format follows Keep a Changelog and the project uses Semantic Versioning. Before 1.0, explanation wording and JSON fields may change in a minor version. Exit codes 0 to 3 are the stable interface.
 
-## 0.2.2 - unreleased
+## 0.2.2 - 2026-12-14
 ### Fixed
 - Argo Rollouts: a Rollout is judged by status.phase. Paused and Progressing wait, Degraded fails, Healthy is ready. A string status.observedGeneration older than metadata.generation counts as not yet observed (#23).
 - Crossplane: Ready=True with Synced=False is not ready, and the Synced message is shown as a cause (#21).
