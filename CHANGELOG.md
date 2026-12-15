@@ -23,6 +23,11 @@ All notable changes are listed here. The format follows Keep a Changelog and the
 - A closed output pipe (`| head -1`) ends kwait with exit 141 and no traceback (#27).
 - SIGTERM exits 143 and stops the `kubectl port-forward` started for `--llm-service` (#25).
 
+- A StatefulSet with a non-zero `partition` is ready only when `updatedReplicas` reaches `replicas` minus the partition (#20).
+- A DaemonSet uses `numberAvailable`, so `minReadySeconds` counts, and a DaemonSet with `updateStrategy` `OnDelete` no longer waits for updated pods (#18, #31).
+- A suspended Job says so in its summary and in the explanation (cause `job-suspended`), and a paused Deployment is named in the explanation (cause `deployment-paused`) (#18, #32).
+- A resource that is ready from the first poll ends as ready when `--timeout` is shorter than the settle period or `minReadySeconds`; the settle period is cut to `--timeout` (#14).
+- A single-resource wait for a built-in kind with no readiness rule exits 3 at once with a message instead of running to the timeout. A PersistentVolumeClaim (Bound) and a Namespace (Active) have rules (#17).
 ## 0.2.1 - 2026-12-14
 ### Added
 - A unit test and a kind scenario (schedule-and-probe) for a rollout where one pod cannot be scheduled because of required pod anti-affinity and another pod runs but fails its readiness probe. The scheduling cause ranks first and the probe failure is listed after it. The ranking needed no change.

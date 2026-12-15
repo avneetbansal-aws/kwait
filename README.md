@@ -68,6 +68,10 @@ kwait --helm shop -n shop
 
 Any resource works if it has a `Ready` or `Available` condition in its status, including custom resources. Deployments, StatefulSets, DaemonSets, ReplicaSets, Jobs and Pods use their own rules.
 
+Rules worth knowing. A StatefulSet with `updateStrategy.rollingUpdate.partition` P is ready when `updatedReplicas` reaches `replicas` minus P, and a StatefulSet or DaemonSet with `OnDelete` is not checked for updated pods, because the controller replaces pods only after a user deletes them. A DaemonSet is ready when `numberAvailable` reaches `desiredNumberScheduled`, so `minReadySeconds` counts. A suspended Job (`spec.suspend: true`) stays in progress, its summary says it is suspended, and the explanation names the suspension. A paused Deployment (`spec.paused: true`) stays in progress and the explanation names the pause.
+
+Single resource of a built-in kind with no general rule: a PersistentVolumeClaim is ready when its phase is `Bound` (failed when `Lost`), and a Namespace is ready when its phase is `Active`. Any other built-in kind, for example a ConfigMap, a Service or a CronJob, exits 3 at once with a message that names the kind and says kwait has no readiness rule for it, in line with the skipped list of `--file`. Custom resources keep the `Ready` or `Available` rule.
+
 The progress line is printed again only when the state changes. If nothing changes for `--stall` seconds (default 30), `kwait` prints the most likely cause once and keeps waiting. It prints the cause again if the wait ends in a failure or a timeout.
 
 | Option | Meaning |
@@ -78,7 +82,7 @@ The progress line is printed again only when the state changes. If nothing chang
 | `--progress-timeout` | Stop with exit 2 when the observed state has not changed for this many seconds, whatever `--timeout` still allows. Default 0 (off). See [Slow rollouts and stuck rollouts](#slow-rollouts-and-stuck-rollouts). |
 | `--interval` | Seconds between checks, default 2. Must be more than 0. |
 | `--stall` | Seconds without change before the first explanation, default 30. |
-| `--settle` | Seconds the resource must stay ready with no container restarts before kwait reports ready. Default 10. The resource's `minReadySeconds` is used when it is larger. 0 turns the check off. |
+| `--settle` | Seconds the resource must stay ready with no container restarts before kwait reports ready. Default 10. The resource's `minReadySeconds` is used when it is larger. When `--timeout` is shorter than that period, the period is cut to `--timeout`, so a resource that is ready from the first poll ends as ready at the timeout and the progress line says so. 0 turns the check off. |
 | `--endpoints` | Also require at least one ready endpoint for every Service that selects the pods. |
 | `--fail-fast` | Stop at once when the cause will not clear by itself (image pull, configuration error, quota, webhook denial, out of memory). |
 | `--preflight` | Do not wait. Check whether the pods can be placed, given the extended resources they request (for example `nvidia.com/gpu`), the nodes and the Karpenter NodePools. See [Preflight for extended resources](#preflight-for-extended-resources). |

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Optional
 
 READY = "ready"
 PROGRESSING = "progressing"
@@ -104,8 +105,11 @@ def _statefulset(obj: dict) -> Status:
         return Status(PROGRESSING, "waiting for the controller to see the new spec")
     strategy = (spec.get("updateStrategy") or {}).get("type", "RollingUpdate")
     partition = ((spec.get("updateStrategy") or {}).get("rollingUpdate") or {}).get("partition", 0)
-    check_updated = strategy == "RollingUpdate" and not partition
-    if ready < want or (check_updated and updated < want):
+    # Pods with an ordinal below the partition keep the old revision, so a rolling update is done when updatedReplicas
+    # reaches replicas minus partition. OnDelete never updates pods by itself.
+    # https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/#partitions
+    needed = max(want - _n(partition), 0) if strategy == "RollingUpdate" else 0
+    if ready < want or updated < needed:
         return Status(PROGRESSING, summary)
     return Status(READY, summary)
 
@@ -117,10 +121,17 @@ def _daemonset(obj: dict) -> Status:
         _n(st.get("numberReady")),
         _n(st.get("updatedNumberScheduled")),
     )
-    summary = f"{ready}/{desired} ready, {updated} updated"
+    # numberAvailable counts a ready pod only after spec.minReadySeconds, numberReady does not.
+    # https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/daemon-set-v1/#DaemonSetStatus
+    avail = _n(st.get("numberAvailable"))
+    summary = f"{avail}/{desired} available, {updated} updated"
     if _generation_pending(obj):
         return Status(PROGRESSING, "waiting for the controller to see the new spec")
-    if ready < desired or updated < desired:
+    # With OnDelete the controller replaces pods only after a user deletes them, so updatedNumberScheduled stays low
+    # on a healthy DaemonSet and is not checked.
+    # https://kubernetes.io/docs/tasks/manage-daemon/update-daemon-set/#daemonset-update-strategy
+    strategy = (section(section(obj, "spec"), "updateStrategy")).get("type", "RollingUpdate")
+    if ready < desired or avail < desired or (strategy != "OnDelete" and updated < desired):
         return Status(PROGRESSING, summary)
     return Status(READY, summary)
 
@@ -141,6 +152,10 @@ def _job(obj: dict) -> Status:
         return Status(READY, "job complete")
     want = section(obj, "spec").get("completions")
     summary = f"{_n(st.get('succeeded'))}/{want if want is not None else '?'} succeeded, {_n(st.get('active'))} active"
+    # A suspended Job creates no pods until spec.suspend is cleared, usually by a controller such as Kueue.
+    # https://kubernetes.io/docs/concepts/workloads/controllers/job/#suspending-a-job
+    if section(obj, "spec").get("suspend") is True:
+        summary += ", suspended (spec.suspend is true)"
     return Status(PROGRESSING, summary)
 
 
@@ -288,3 +303,35 @@ def judgeable(obj: dict) -> bool:
     if not group or group in BUILTIN_GROUPS:
         return False
     return any(condition(obj, name) for name in ("Ready", "Available"))
+
+
+def builtin_without_rule(obj: dict) -> bool:
+    """Whether obj is a built-in kind (core or a Kubernetes API group) that has no rule in _BY_KIND."""
+    return not effective_kind(obj) and (not api_group(obj) or api_group(obj) in BUILTIN_GROUPS)
+
+
+def single_resource_rule(obj: dict) -> Optional[Status]:
+    """Readiness for a built-in kind that has no rule in _BY_KIND, used only when one resource is named.
+
+    A PersistentVolumeClaim is ready when it is Bound and a Namespace when it is Active. Manifest mode does not use
+    this: a claim with volumeBindingMode WaitForFirstConsumer stays Pending until a pod uses it, which a wait for the
+    whole file could never end. None means kwait has no rule for the kind.
+    https://kubernetes.io/docs/concepts/storage/persistent-volumes/#phase
+    https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/
+    """
+    phase = section(obj, "status").get("phase")
+    phase = phase if isinstance(phase, str) else "unknown"
+    kind = obj.get("kind")
+    if kind == "PersistentVolumeClaim":
+        if phase == "Bound":
+            return Status(READY, "claim is Bound")
+        if phase == "Lost":
+            return Status(FAILED, "claim is Lost", "Lost")
+        return Status(PROGRESSING, f"claim phase is {phase}")
+    if kind == "Namespace":
+        return (
+            Status(READY, "namespace is Active")
+            if phase == "Active"
+            else Status(PROGRESSING, f"namespace phase is {phase}")
+        )
+    return None

@@ -769,3 +769,73 @@ spec:
         env={"PATH": ""},
     ),
 ]
+
+
+def workload(kind, name, revision, strategy):
+    extra = "  serviceName: " + name + "\n" if kind == "StatefulSet" else ""
+    return f"""
+apiVersion: apps/v1
+kind: {kind}
+metadata: {{name: {name}}}
+spec:
+{extra}{"  replicas: 3" + chr(10) if kind == "StatefulSet" else ""}  updateStrategy: {strategy}
+  selector: {{matchLabels: {{app: {name}}}}}
+  template:
+    metadata: {{labels: {{app: {name}}}}}
+    spec:
+      tolerations: [{{operator: Exists}}]
+      containers:
+      - name: app
+        image: {NGINX}
+        env: [{{name: REVISION, value: "{revision}"}}]
+        readinessProbe: {{httpGet: {{path: /, port: 80}}, periodSeconds: 2}}
+"""
+
+
+# The rollout rules for a StatefulSet partition and a DaemonSet with OnDelete depend on the status fields the
+# controllers write while pods are replaced, so they are checked on a real cluster. Expectations, written before any
+# run: with partition 1 only the pods with ordinal 1 and 2 move to the new revision, updatedReplicas ends at 2, and
+# kwait must end ready (exit 0). A DaemonSet with OnDelete keeps its old pods after a template change, so
+# updatedNumberScheduled stays below desiredNumberScheduled, and kwait must still end ready (exit 0, it timed out
+# before the OnDelete rule). A ConfigMap has no readiness rule, so a single-resource wait must end at once with exit 3.
+SCENARIOS += [
+    dict(
+        id="statefulset-partition",
+        title="StatefulSet with partition 1 after a template change",
+        kind="rollout",
+        manifest=workload("StatefulSet", "web", 1, "{type: RollingUpdate, rollingUpdate: {partition: 1}}"),
+        manifest_late=workload("StatefulSet", "web", 2, "{type: RollingUpdate, rollingUpdate: {partition: 1}}"),
+        settle=30,
+        resource="statefulset/web",
+        timeout=180,
+        expect_exit=0,
+        expect_cause=None,
+    ),
+    dict(
+        id="daemonset-ondelete",
+        title="DaemonSet with OnDelete after a template change",
+        kind="rollout",
+        manifest=workload("DaemonSet", "agent", 1, "{type: OnDelete}"),
+        manifest_late=workload("DaemonSet", "agent", 2, "{type: OnDelete}"),
+        settle=20,
+        resource="daemonset/agent",
+        timeout=90,
+        expect_exit=0,
+        expect_cause=None,
+    ),
+    dict(
+        id="configmap-no-rule",
+        title="ConfigMap, a kind with no readiness rule",
+        kind="error",
+        manifest="""
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: settings}
+data: {a: b}
+""",
+        resource="configmap/settings",
+        timeout=60,
+        expect_exit=3,
+        expect_cause=None,
+    ),
+]
