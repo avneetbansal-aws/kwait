@@ -88,7 +88,12 @@ def test_progress_line_prints_only_when_state_changes():
         (
             {
                 "kind": "DaemonSet",
-                "status": {"desiredNumberScheduled": 3, "numberReady": 3, "updatedNumberScheduled": 3},
+                "status": {
+                    "desiredNumberScheduled": 3,
+                    "numberReady": 3,
+                    "numberAvailable": 3,
+                    "updatedNumberScheduled": 3,
+                },
             },
             READY,
         ),

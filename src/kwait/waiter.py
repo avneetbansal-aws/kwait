@@ -20,8 +20,10 @@ from .status import (
     READY,
     WORKLOAD_KINDS,
     api_group,
+    builtin_without_rule,
     evaluate,
     judgeable,
+    single_resource_rule,
 )
 
 EXIT_READY, EXIT_FAILED, EXIT_TIMEOUT, EXIT_ERROR = 0, 1, 2, 3
@@ -393,6 +395,13 @@ def _wait(
         name = (obj.get("metadata") or {}).get("name", resource)
         result.kind, result.name = kind, name
         st = evaluate(obj)
+        if builtin_without_rule(obj):
+            # A built-in kind with no rule: judge it where kwait knows what ready means, else do not wait for nothing.
+            st = single_resource_rule(obj)
+            if st is None:
+                result.summary = f"kwait has no readiness rule for {kind or resource}, so there is nothing to wait for"
+                result.elapsed = elapsed
+                return result
         summary = st.summary
         state = st.state
         pods_ready = state == READY
@@ -411,6 +420,7 @@ def _wait(
         flips += was_ready and state != READY
         was_ready = state == READY
         settling = False
+        capped = False
         if (
             state == READY
             and settle_for > 0
@@ -422,6 +432,10 @@ def _wait(
                 ready_since, restart_snapshot = clock(), restarts
             else:
                 restart_snapshot.update({k: v for k, v in restarts.items() if k not in restart_snapshot})
+            # When --timeout is shorter than the settle period, the settle period is cut to --timeout. A resource that
+            # was ready from the first poll then ends as ready at the timeout instead of as a timeout.
+            if settle_for > timeout:
+                settle_for, capped = timeout, True
             if clock() - ready_since < settle_for:
                 settling = True
         elif state != READY:
@@ -464,6 +478,8 @@ def _wait(
         if settling and state == READY:
             state = PROGRESSING
             summary += f", checking that it stays ready for {settle_for:g}s"
+            if capped:
+                summary += " (--timeout is shorter than the settle period)"
 
         label = f"{kind.lower()}/{name}"
         key = f"{state}|{summary}"

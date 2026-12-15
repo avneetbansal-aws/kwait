@@ -21,6 +21,10 @@ RANK = {
     "cloud-capacity": 13,
     "vllm-service-links": 19,
     "job-failed": 15,
+    "job-suspended": 16,
+    "deployment-paused": 17,
+    "job-suspended": 16,
+    "deployment-paused": 17,
     "image-pull": 20,
     "config-error": 21,
     "oom-killed": 22,
@@ -775,6 +779,16 @@ def diagnose(
                     _clip(failed.get("message", "")),
                 )
             )
+    if kind == "Job" and section(obj, "spec").get("suspend") is True:
+        # https://kubernetes.io/docs/concepts/workloads/controllers/job/#suspending-a-job
+        sus = condition(obj, "Suspended")
+        causes.append(
+            Cause(
+                "job-suspended",
+                "The job is suspended (spec.suspend is true), so it creates no pods",
+                _clip(sus.get("message") or "A controller such as Kueue, or a user, has to set spec.suspend to false"),
+            )
+        )
     for pod in pods:
         if section(pod, "status").get("phase") in ("Succeeded",):
             continue
@@ -791,6 +805,15 @@ def diagnose(
         causes += _capacity_cause(kube, pods, events)
     if kind == "Deployment":
         prog = condition(obj, "Progressing")
+        if section(obj, "spec").get("paused") is True:
+            # https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#pausing-and-resuming-a-deployment
+            causes.append(
+                Cause(
+                    "deployment-paused",
+                    "The Deployment is paused (spec.paused is true), so it does not roll out changes",
+                    _clip(prog.get("message") or "Resume it with kubectl rollout resume"),
+                )
+            )
         if prog.get("reason") == "ProgressDeadlineExceeded":
             causes.append(
                 Cause("progress-deadline", "The rollout exceeded its progress deadline", _clip(prog.get("message", "")))
