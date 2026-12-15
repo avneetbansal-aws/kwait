@@ -9,7 +9,7 @@ from typing import Optional
 
 from .kube import Kube, KubectlError
 from .sanitize import clean
-from .status import ENDPOINT_KINDS, WORKLOAD_KINDS, condition, dicts, effective_kind, section
+from .status import ENDPOINT_KINDS, WORKLOAD_KINDS, condition, dicts, effective_kind, readiness_containers, section
 
 # Lower rank prints first. Hard errors rank above symptoms.
 RANK = {
@@ -490,8 +490,8 @@ def _memory_limit(container: Optional[dict]) -> str:
     return limit if isinstance(limit, str) else ""
 
 
-def _probe_text(container: dict) -> str:
-    probe = section(container, "readinessProbe")
+def _probe_text(container: dict, probe_key: str = "readinessProbe") -> str:
+    probe = section(container, probe_key)
     if "httpGet" in probe:
         http = section(probe, "httpGet")
         return f"HTTP GET {http.get('path', '/')} on port {http.get('port')}"
@@ -533,7 +533,9 @@ def _pull_reason(reason: str, message: str) -> str:
 def _container_causes(pod: dict, events: list) -> list:
     name = _name(pod)
     status = section(pod, "status")
-    specs = {c["name"]: c for c in dicts(section(pod, "spec"), "containers") if isinstance(c.get("name"), str)}
+    pod_spec = section(pod, "spec")
+    native_specs = [c for c in dicts(pod_spec, "initContainers") if c.get("restartPolicy") == "Always"]
+    specs = {c["name"]: c for c in dicts(pod_spec, "containers") + native_specs if isinstance(c.get("name"), str)}
     causes = []
     all_statuses = (dicts(status, "initContainerStatuses")) + (dicts(status, "containerStatuses"))
     for cs in all_statuses:
@@ -601,22 +603,33 @@ def _container_causes(pod: dict, events: list) -> list:
         return causes
     # All containers run but at least one is not ready: look at the readiness probe.
     not_ready = [
-        cs for cs in dicts(status, "containerStatuses") if not cs.get("ready") and "running" in section(cs, "state")
+        cs
+        for cs in readiness_containers(pod)
+        if not cs.get("ready")
+        and "running" in section(cs, "state")
+        and (status.get("phase") == "Running" or specs.get(cs.get("name"), {}).get("restartPolicy") == "Always")
     ]
-    if status.get("phase") == "Running" and not_ready:
-        cname = _container_name(not_ready[0])
+    if status.get("phase") in {"Running", "Pending"} and not_ready:
+        cs = not_ready[0]
+        cname = _container_name(cs)
+        startup = cs.get("started") is False and bool(section(specs.get(cname, {}), "startupProbe"))
+        probe_kind = "Startup" if startup else "Readiness"
         fail = [
             e
             for e in events
-            if e.get("reason") == "Unhealthy" and _involved(e) == name and "Readiness" in e.get("message", "")
+            if e.get("reason") == "Unhealthy" and _involved(e) == name and probe_kind in e.get("message", "")
         ]
-        probe = _probe_text(specs.get(cname) or {})
+        probe = _probe_text(specs.get(cname) or {}, "startupProbe" if startup else "readinessProbe")
         if fail:
             last_event = sorted(fail, key=lambda e: e.get("lastTimestamp") or e.get("eventTime") or "")[-1]
             evidence = f'container "{cname}" ({probe or "probe"}): {_clip(last_event.get("message", ""))}'
         else:
-            evidence = f'container "{cname}" is running but not Ready' + (f" ({probe})" if probe else "")
-        causes.append(Cause("probe-failing", "The readiness probe is failing", evidence, [name]))
+            evidence = (
+                f'container "{cname}" is running but '
+                + ("has not started" if startup else "not Ready")
+                + (f" ({probe})" if probe else "")
+            )
+        causes.append(Cause("probe-failing", f"The {probe_kind.lower()} probe is failing", evidence, [name]))
     return causes
 
 
