@@ -46,11 +46,35 @@ def _n(value) -> int:
         return 0
 
 
+def _as_generation(value):
+    """A generation as a number. Argo Rollouts keeps status.observedGeneration as a string, for example "2"."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return value
+    if isinstance(value, str):
+        try:
+            return int(value.strip())
+        except ValueError:
+            return None
+    return None
+
+
 def _generation_pending(obj: dict) -> bool:
-    gen = section(obj, "metadata").get("generation")
-    seen = section(obj, "status").get("observedGeneration")
-    numbers = (int, float)
-    return isinstance(gen, numbers) and isinstance(seen, numbers) and seen < gen
+    gen = _as_generation(section(obj, "metadata").get("generation"))
+    seen = _as_generation(section(obj, "status").get("observedGeneration"))
+    return gen is not None and seen is not None and seen < gen
+
+
+def _stale(obj: dict, cond: dict) -> bool:
+    """A condition whose own observedGeneration is below metadata.generation describes an older spec.
+
+    Source: metav1.Condition.ObservedGeneration (k8s.io/apimachinery/pkg/apis/meta/v1/types.go). cert-manager sets it on
+    every Certificate condition and a Certificate has no status.observedGeneration.
+    """
+    gen = _as_generation(section(obj, "metadata").get("generation"))
+    seen = _as_generation(cond.get("observedGeneration"))
+    return gen is not None and seen is not None and seen < gen
 
 
 def _deployment(obj: dict) -> Status:
@@ -135,18 +159,52 @@ def _pod(obj: dict) -> Status:
     return Status(PROGRESSING, summary)
 
 
-def _generic(obj: dict) -> Status:
-    st = section(obj, "status")
-    for bad in ("Failed", "Stalled"):
-        cond = condition(obj, bad)
-        if cond.get("status") == "True":
-            return Status(FAILED, f"{bad}={cond.get('reason', 'True')}", cond.get("reason", ""))
+def _rollout(obj: dict) -> Status:
+    """Argo Rollouts. status.phase is Healthy, Progressing, Paused or Degraded (RolloutPhase in
+    pkg/apis/rollouts/v1alpha1/types.go). The type comment on status.observedGeneration says to rely on the phase only
+    when it equals metadata.generation. Available stays True while a rollout is paused or degraded, so it is not used.
+    """
+    phase = section(obj, "status").get("phase")
+    if not isinstance(phase, str) or not phase:
+        return _generic(obj)
     if _generation_pending(obj):
         return Status(PROGRESSING, "waiting for the controller to see the new spec")
+    message = section(obj, "status").get("message")
+    detail = f": {message}" if isinstance(message, str) and message else ""
+    if phase == "Healthy":
+        return Status(READY, "phase=Healthy")
+    if phase == "Degraded":
+        return Status(FAILED, f"phase=Degraded{detail}", "Degraded")
+    return Status(PROGRESSING, f"phase={phase}{detail}")
+
+
+def _generic(obj: dict) -> Status:
+    """Rules for a custom resource, from the documented status fields of common controllers.
+
+    Flux: Ready, Stalled and Reconciling conditions (https://fluxcd.io/flux/components/kustomize/kustomizations/).
+    kstatus reads observedGeneration before the conditions
+    (https://github.com/kubernetes-sigs/cli-utils/blob/master/pkg/kstatus/README.md), so a Stalled condition left from
+    an older generation is not a failure of the new spec.
+    Crossplane: Ready and Synced; Synced=False means the last reconcile failed, with the error in the message
+    (https://docs.crossplane.io/latest/managed-resources/managed-resources/#conditions).
+    cert-manager: every condition carries observedGeneration (see _stale).
+    """
+    st = section(obj, "status")
+    if _generation_pending(obj):
+        return Status(PROGRESSING, "waiting for the controller to see the new spec")
+    for bad in ("Failed", "Stalled"):
+        cond = condition(obj, bad)
+        if cond.get("status") == "True" and not _stale(obj, cond):
+            return Status(FAILED, f"{bad}={cond.get('reason', 'True')}", cond.get("reason", ""))
     for good in ("Ready", "Available"):
         cond = condition(obj, good)
         if cond:
+            if _stale(obj, cond):
+                return Status(PROGRESSING, "waiting for the controller to see the new spec")
             if cond.get("status") == "True":
+                synced = condition(obj, "Synced")
+                if synced.get("status") == "False" and not _stale(obj, synced):
+                    return Status(PROGRESSING, f"Synced=False ({synced.get('reason') or 'no reason'})")
                 return Status(READY, f"{good}=True")
             reason = cond.get("reason") or cond.get("status", "")
             return Status(PROGRESSING, f"{good}={cond.get('status')} ({reason})")
@@ -165,9 +223,27 @@ _BY_KIND = {
 }
 
 
-def evaluate(obj: dict) -> Status:
+def effective_kind(obj: dict) -> str:
+    """The kind that selects a built-in rule. A resource is identified by group and kind, so a custom resource named
+    Job (batch.volcano.sh) does not take the rule of the batch/v1 Job.
+    https://kubernetes.io/docs/reference/using-api/api-concepts/#resource-uris
+    """
     kind = obj.get("kind")
-    return _BY_KIND.get(kind if isinstance(kind, str) else "", _generic)(obj)
+    if not isinstance(kind, str):
+        return ""
+    group = api_group(obj)
+    if kind in _BY_KIND:
+        return kind if not group or group in BUILTIN_GROUPS else ""
+    if kind == "Rollout" and group == "argoproj.io":
+        return kind
+    return ""
+
+
+def evaluate(obj: dict) -> Status:
+    kind = effective_kind(obj)
+    if kind == "Rollout":
+        return _rollout(obj)
+    return _BY_KIND.get(kind, _generic)(obj)
 
 
 # API groups that ship with Kubernetes. An object from one of these groups, or from the core group, that is not in
@@ -205,8 +281,8 @@ def judgeable(obj: dict) -> bool:
     A kind with its own rule is judgeable. A custom resource is judgeable only when its status already has a Ready or
     Available condition. One without (a ServiceMonitor, a PrometheusRule) would wait until the timeout for nothing.
     """
-    kind = obj.get("kind")
-    if kind in _BY_KIND:
+    kind = effective_kind(obj)
+    if kind in _BY_KIND or kind == "Rollout":
         return True
     group = api_group(obj)
     if not group or group in BUILTIN_GROUPS:

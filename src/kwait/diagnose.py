@@ -9,7 +9,7 @@ from typing import Optional
 
 from .kube import Kube, KubectlError
 from .sanitize import clean
-from .status import ENDPOINT_KINDS, WORKLOAD_KINDS, condition, dicts, section
+from .status import ENDPOINT_KINDS, WORKLOAD_KINDS, condition, dicts, effective_kind, section
 
 # Lower rank prints first. Hard errors rank above symptoms.
 RANK = {
@@ -35,6 +35,7 @@ RANK = {
     "readiness-gate": 45,
     "pod-terminating": 55,
     "no-endpoints": 50,
+    "suspended": 58,
     "condition-false": 60,
     "progress-deadline": 80,
     "llm-auth": 10,
@@ -746,6 +747,8 @@ def diagnose(
     now = now or datetime.now(timezone.utc)
     kind = obj.get("kind")
     kind = kind if isinstance(kind, str) else ""
+    if kind in ("Pod", "Job", *WORKLOAD_KINDS) and effective_kind(obj) != kind:
+        kind = ""  # a custom resource that reuses a built-in kind name
     name = _name(obj)
     pods, replicasets = [], []
     if kind == "Pod":
@@ -793,7 +796,17 @@ def diagnose(
                 Cause("progress-deadline", "The rollout exceeded its progress deadline", _clip(prog.get("message", "")))
             )
     if kind not in WORKLOAD_KINDS and kind not in ("Pod", "Job"):
-        for ctype in ("Ready", "Available"):
+        if section(obj, "spec").get("suspend") is True:
+            # Flux: spec.suspend true stops reconciliation, so a new generation is never observed.
+            # https://fluxcd.io/flux/components/kustomize/kustomizations/#suspend
+            causes.append(
+                Cause(
+                    "suspended",
+                    f"{kind or 'The resource'} {name} is suspended (spec.suspend is true)",
+                    "The controller does not reconcile a suspended resource, so a change to its spec is not applied",
+                )
+            )
+        for ctype in ("Ready", "Available", "Synced"):
             cond = condition(obj, ctype)
             if cond and cond.get("status") != "True":
                 detail = cond.get("message") or cond.get("reason") or "no detail reported"

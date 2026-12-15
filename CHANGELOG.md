@@ -2,6 +2,14 @@
 
 All notable changes are listed here. The format follows Keep a Changelog and the project uses Semantic Versioning. Before 1.0, explanation wording and JSON fields may change in a minor version. Exit codes 0 to 3 are the stable interface.
 
+## 0.2.2 - unreleased
+### Fixed
+- Argo Rollouts: a Rollout is judged by status.phase. Paused and Progressing wait, Degraded fails, Healthy is ready. A string status.observedGeneration older than metadata.generation counts as not yet observed (#23).
+- Crossplane: Ready=True with Synced=False is not ready, and the Synced message is shown as a cause (#21).
+- A Ready or Available condition whose observedGeneration is older than metadata.generation is not treated as current, for example on a cert-manager Certificate (#22).
+- A Stalled or Failed condition from an older generation is not reported as a failure of the new spec (#34).
+- A suspended Flux resource (spec.suspend true) is named as the cause of a wait that never sees the new spec (#35).
+- A custom resource named Job, Deployment, StatefulSet, DaemonSet, ReplicaSet or Pod in another API group is no longer judged by the Kubernetes rule of that kind (#36).
 ## 0.2.1 - 2026-12-14
 ### Added
 - A unit test and a kind scenario (schedule-and-probe) for a rollout where one pod cannot be scheduled because of required pod anti-affinity and another pod runs but fails its readiness probe. The scheduling cause ranks first and the probe failure is listed after it. The ranking needed no change.
