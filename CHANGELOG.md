@@ -10,6 +10,12 @@ All notable changes are listed here. The format follows Keep a Changelog and the
 - A Stalled or Failed condition from an older generation is not reported as a failure of the new spec (#34).
 - A suspended Flux resource (spec.suspend true) is named as the cause of a wait that never sees the new spec (#35).
 - A custom resource named Job, Deployment, StatefulSet, DaemonSet, ReplicaSet or Pod in another API group is no longer judged by the Kubernetes rule of that kind (#36).
+
+
+- Bidirectional marks and overrides and zero-width characters in cluster text are removed with the control characters, in printed output, the JSON result and the GitHub step summary (#12).
+- kubectl and helm output is decoded as UTF-8 with replacement, and printing no longer raises on a console that cannot encode a character, so non-ASCII cluster text no longer ends a wait with a traceback on Windows or in a non-UTF-8 locale (#16, #28).
+- The LLM probe reports a server that does not answer with HTTP, and a null or malformed model list, as a failed rung instead of raising. A `--llm-url` without `http://` or `https://` exits 3 at startup (#19).
+
 ## 0.2.1 - 2026-12-14
 ### Added
 - A unit test and a kind scenario (schedule-and-probe) for a rollout where one pod cannot be scheduled because of required pod anti-affinity and another pod runs but fails its readiness probe. The scheduling cause ranks first and the probe failure is listed after it. The ranking needed no change.

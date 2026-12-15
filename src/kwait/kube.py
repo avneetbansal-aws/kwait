@@ -29,12 +29,14 @@ class KubectlError(Exception):
 
 def _subprocess_runner(argv: list, timeout: float = CALL_LIMIT) -> "tuple[int, str, str]":
     try:
-        proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)  # nosec B603 # argument list, no shell
+        proc = subprocess.run(  # nosec B603 # argument list, no shell
+            argv, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout
+        )
     except FileNotFoundError:
         raise KubectlError(f"{argv[0]} was not found on PATH")
     except subprocess.TimeoutExpired:
         raise KubectlError(f"kubectl did not answer within {timeout:.0f} seconds", deadline=timeout < CALL_LIMIT)
-    return proc.returncode, proc.stdout, proc.stderr
+    return proc.returncode, proc.stdout or "", proc.stderr or ""
 
 
 class Kube:
@@ -99,7 +101,7 @@ class Kube:
             raise KubectlError(text or "kubectl failed", not_found="NotFound" in text)
         try:
             data = json.loads(out)
-        except ValueError:
+        except (ValueError, TypeError):
             raise KubectlError("kubectl did not return JSON")
         if not isinstance(data, dict):
             raise KubectlError("kubectl did not return a JSON object")

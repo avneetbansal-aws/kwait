@@ -1,6 +1,6 @@
 # Security
 
-`kwait` runs `kubectl get` with the credentials of the current kubectl context. It does not write to the cluster and does not store credentials. Text that comes from the cluster or from an LLM server is stripped of control characters before it is printed or written to the JSON result.
+`kwait` runs `kubectl get` with the credentials of the current kubectl context. It does not write to the cluster and does not store credentials. Text that comes from the cluster or from an LLM server is stripped of control characters, bidirectional marks and overrides, and zero-width characters before it is printed or written to the JSON result.
 
 ## Network connections
 
