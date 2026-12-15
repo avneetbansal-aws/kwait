@@ -71,8 +71,21 @@ def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def listed_sha256(dist, name):
+    """The hash that SHA256SUMS in dist lists for name. Stops when the file or the entry is missing."""
+    sums = Path(dist) / "SHA256SUMS"
+    if not sums.is_file():
+        raise SystemExit(f"krew.py: {sums} is missing, so the hash of {name} cannot be checked")
+    for line in sums.read_text(encoding="utf-8").splitlines():
+        parts = line.split(maxsplit=1)
+        if len(parts) == 2 and parts[1].lstrip("*") == name:
+            return parts[0]
+    raise SystemExit(f"krew.py: SHA256SUMS has no entry for {name}")
 def manifest(version, dist, base_uri):
     unix_name = archive_name(version)
+    digest = sha256(Path(dist) / unix_name)
+    if digest != listed_sha256(dist, unix_name):
+        raise SystemExit(f"krew.py: the hash of {unix_name} does not match SHA256SUMS")
     base = base_uri.rstrip("/")
     lines = [
         "apiVersion: krew.googlecontainertools.github.com/v1alpha2",
@@ -94,7 +107,7 @@ def manifest(version, dist, base_uri):
         "      matchExpressions:",
         "      - {key: os, operator: In, values: [darwin, linux]}",
         f"    uri: {base}/{unix_name}",
-        f"    sha256: {sha256(Path(dist) / unix_name)}",
+        f"    sha256: {digest}",
         f"    bin: {LAUNCHER}",
     ]
     return "\n".join(lines) + "\n"

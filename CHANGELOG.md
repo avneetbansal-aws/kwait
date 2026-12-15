@@ -3,6 +3,10 @@
 All notable changes are listed here. The format follows Keep a Changelog and the project uses Semantic Versioning. Before 1.0, explanation wording and JSON fields may change in a minor version. Exit codes 0 to 3 are the stable interface.
 
 ## 0.2.2 - 2026-12-14
+### Changed
+- The container image bundles kubectl v1.35.12 (was v1.35.0), built with a newer Go toolchain. The sha256 check in the Dockerfile uses the published value.
+- `packaging/krew.py manifest` stops when the archive hash differs from `SHA256SUMS` or when the file has no entry for the archive, and the release attests `SHA256SUMS` with the other files.
+- Dependabot also proposes updates for the Dockerfile base image digest.
 ### Fixed
 - `--helm` no longer passes the release namespace as -n to kubectl for objects whose manifest names another namespace. Each object is reported in its own namespace, the release namespace applies only to objects that name none, and a cluster-scoped object has no namespace, with `--file` and `--helm` alike (#45).
 - Argo Rollouts: a Rollout is judged by status.phase. Paused and Progressing wait, Degraded fails, Healthy is ready. A string status.observedGeneration older than metadata.generation counts as not yet observed (#23).
