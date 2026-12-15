@@ -241,7 +241,7 @@ kwait does less in other places. It does not read container logs, which why-fail
 
 ## Citing
 
-kwait is archived on Zenodo. The concept DOI [10.5281/zenodo.25202829](https://doi.org/10.5281/zenodo.25202829) always points to the latest version, and each release has its own DOI (0.2.0: [10.5281/zenodo.25202830](https://doi.org/10.5281/zenodo.25202830)). [CITATION.cff](CITATION.cff) holds the citation metadata, and GitHub shows it under "Cite this repository".
+kwait is archived on Zenodo. The concept DOI [10.5281/zenodo.25202829](https://doi.org/10.5281/zenodo.25202829) always points to the latest version, and each release has its own DOI (0.2.0: [10.5281/zenodo.25202830](https://doi.org/10.5281/zenodo.25202830), 0.2.1: [10.5281/zenodo.25211675](https://doi.org/10.5281/zenodo.25211675)). [CITATION.cff](CITATION.cff) holds the citation metadata, and GitHub shows it under "Cite this repository".
 
 ## Licence
 

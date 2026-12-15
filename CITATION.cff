@@ -17,6 +17,9 @@ identifiers:
   - type: doi
     value: "10.5281/zenodo.25202830"
     description: "Version 0.2.0"
+  - type: doi
+    value: "10.5281/zenodo.25211675"
+    description: "Version 0.2.1"
 keywords:
   - kubernetes
   - kubectl
