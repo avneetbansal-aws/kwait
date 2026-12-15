@@ -15,6 +15,13 @@ All notable changes are listed here. The format follows Keep a Changelog and the
 - Bidirectional marks and overrides and zero-width characters in cluster text are removed with the control characters, in printed output, the JSON result and the GitHub step summary (#12).
 - kubectl and helm output is decoded as UTF-8 with replacement, and printing no longer raises on a console that cannot encode a character, so non-ASCII cluster text no longer ends a wait with a traceback on Windows or in a non-UTF-8 locale (#16, #28).
 - The LLM probe reports a server that does not answer with HTTP, and a null or malformed model list, as a failed rung instead of raising. A `--llm-url` without `http://` or `https://` exits 3 at startup (#19).
+- `--file` without `-n` reads each object in the namespace its manifest names, so a manifest or kustomize output that names a namespace no longer exits 3 with a namespace mismatch (#24).
+- `--file -` reads the manifest from standard input. Only `-` for `--file` is accepted with a leading dash (#30).
+- After the resource has been seen once, a failed `kubectl get` is retried. Exit 3 follows after 3 failed polls in a row, or the wait ends with exit 2 at the deadline (#13).
+- `--timeout`, `--progress-timeout`, `--interval`, `--stall`, `--settle` and `--llm-timeout` refuse nan, infinite and negative values, and `--interval` and `--llm-timeout` refuse 0, with exit 3 and the option name (#15).
+- Ctrl-C prints `kwait: interrupted` and exits 130 instead of a traceback (#26).
+- A closed output pipe (`| head -1`) ends kwait with exit 141 and no traceback (#27).
+- SIGTERM exits 143 and stops the `kubectl port-forward` started for `--llm-service` (#25).
 
 ## 0.2.1 - 2026-12-14
 ### Added

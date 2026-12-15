@@ -25,6 +25,7 @@ from .status import (
 )
 
 EXIT_READY, EXIT_FAILED, EXIT_TIMEOUT, EXIT_ERROR = 0, 1, 2, 3
+POLL_FAILURES = 3  # failed polls in a row, after the resource was seen, that end the wait with exit 3
 
 # Causes that will not fix themselves. Used only with --fail-fast.
 TERMINAL_CODES = {
@@ -363,16 +364,28 @@ def _wait(
     was_ready = False  # whether the resource looked ready on the previous poll
     flips = 0  # times it went from ready to not ready, to explain a resource that never stays ready
 
+    failed_polls = 0  # kubectl get failures in a row since the resource was first seen
     while True:
         elapsed = clock() - start
         try:
             obj = kube.get(resource, namespace=namespace)
+            failed_polls = 0
         except KubectlError as exc:
             if exc.deadline and obj:
                 result.outcome, result.exit_code = "timeout", EXIT_TIMEOUT
                 result.causes = last_causes
                 result.elapsed = clock() - start
                 return result
+            failed_polls += 1
+            if obj and failed_polls < POLL_FAILURES:
+                # A dropped connection, throttling or a replaced object. Keep the last state and poll again.
+                if clock() - start >= timeout:
+                    result.outcome, result.exit_code = "timeout", EXIT_TIMEOUT
+                    result.causes = last_causes
+                    result.elapsed = clock() - start
+                    return result
+                sleep(max(0.0, min(interval, timeout - (clock() - start))))
+                continue
             result.summary = clean(exc)
             result.elapsed = elapsed
             return result

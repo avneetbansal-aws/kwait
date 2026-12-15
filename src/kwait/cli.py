@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
+import signal
 import sys
 import tempfile
 from typing import Optional
@@ -32,6 +34,9 @@ EPILOG = """exit codes:
   1  failed (the resource reported a failure, or --fail-fast found a cause that will not clear)
   2  timed out (--timeout passed, or --progress-timeout seconds went by with no change)
   3  could not run (resource not found, kubectl missing, bad arguments)
+  130  interrupted with Ctrl-C
+  141  the reader of standard output closed the pipe
+  143  terminated by SIGTERM
 
 With --file or --helm, kwait waits for every resource at once and the worst outcome sets the exit code:
 3 (could not check), then 1 (failed), then 2 (timed out), then 0 (all ready).
@@ -49,14 +54,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "-f",
         "--file",
-        help="wait for every resource in a manifest file (read with kubectl get -f). Kinds kwait cannot judge are listed and skipped",
+        help="wait for every resource in a manifest file, or - for a manifest on stdin (read with kubectl get -f). "
+        "Kinds kwait cannot judge are listed and skipped",
     )
     p.add_argument(
         "--helm",
         metavar="RELEASE",
         help="wait for every resource of a Helm release in --namespace (read with helm get manifest)",
     )
-    p.add_argument("-n", "--namespace", default="default", help="namespace (default: default)")
+    p.add_argument("-n", "--namespace", default=None, help="namespace (default: default)")
     p.add_argument("--context", help="kubectl context (default: current context)")
     p.add_argument("--timeout", type=float, default=300, help="seconds to wait (default: 300)")
     p.add_argument(
@@ -113,10 +119,30 @@ def dash_value(args: argparse.Namespace) -> Optional[str]:
     """
     named = [("resource", v) for v in args.resource]
     named += [("namespace", args.namespace), ("context", args.context), ("--llm-service", args.llm_service)]
-    named += [("--file", args.file), ("--helm", args.helm)]
+    named += [("--file", None if args.file == "-" else args.file), ("--helm", args.helm)]
     for label, value in named:
         if value and value.startswith("-"):
             return f"{label} value {value!r} starts with a dash"
+    return None
+
+
+NUMBERS = [
+    ("--timeout", "timeout", True),
+    ("--progress-timeout", "progress_timeout", True),
+    ("--interval", "interval", False),
+    ("--stall", "stall", True),
+    ("--settle", "settle", True),
+    ("--llm-timeout", "llm_timeout", False),
+]
+
+
+def bad_number(args: argparse.Namespace) -> Optional[str]:
+    """Name the first numeric option that is nan, infinite, negative, or zero where zero makes no sense."""
+    for flag, attr, zero_ok in NUMBERS:
+        value = getattr(args, attr)
+        if not math.isfinite(value) or value < 0 or (value == 0 and not zero_ok):
+            need = "0 or more" if zero_ok else "more than 0"
+            return f"{flag} must be a number of seconds, {need} (got {value!r})"
     return None
 
 
@@ -125,12 +151,15 @@ def wait_for_manifest(args: argparse.Namespace, kube: Kube, say, context: str) -
     tmp = ""
     try:
         path = args.file
-        if args.helm:
-            handle, tmp = tempfile.mkstemp(suffix=".yaml", prefix="kwait-helm-")
+        if args.helm or args.file == "-":
+            # stdin can be read once and get_file may call kubectl twice, so the text is kept in a temporary file
+            text = kube.helm_manifest(args.helm, args.namespace) if args.helm else sys.stdin.read()
+            handle, tmp = tempfile.mkstemp(suffix=".yaml", prefix="kwait-helm-" if args.helm else "kwait-stdin-")
             with os.fdopen(handle, "w", encoding="utf-8") as f:
-                f.write(kube.helm_manifest(args.helm, args.namespace))
+                f.write(text)
             path = tmp
-        objects, missing = kube.get_file(path, args.namespace)
+        # Without -n, kubectl reads each object in the namespace its manifest names. With -n it requires them all in it.
+        objects, missing = kube.get_file(path, args.namespace if args.helm else args.namespace_given)
     except KubectlError as exc:
         return MultiResult(summary=clean(exc), context=context)
     finally:
@@ -176,6 +205,12 @@ def main(argv: Optional[list] = None, kube: Optional[Kube] = None) -> int:
     if problem:
         print(f"kwait: {problem}. Values passed to kubectl must not start with -", file=sys.stderr)
         return EXIT_ERROR
+    problem = bad_number(args)
+    if problem:
+        print(f"kwait: {problem}", file=sys.stderr)
+        return EXIT_ERROR
+    args.namespace_given = args.namespace
+    args.namespace = args.namespace or "default"
     many = bool(args.file or args.helm)
     if not many and not args.resource:
         parser.error("the following arguments are required: resource, or --file, or --helm")
@@ -295,5 +330,21 @@ def main(argv: Optional[list] = None, kube: Optional[Kube] = None) -> int:
     return result.exit_code
 
 
+def terminate(signum, frame) -> None:
+    """SIGTERM ends the run like an exit, so the finally blocks stop kubectl port-forward and remove temp files."""
+    raise SystemExit(143)
+
+
 def run() -> None:
-    sys.exit(main())
+    signal.signal(signal.SIGTERM, terminate)
+    try:
+        code = main()
+        sys.stdout.flush()
+    except KeyboardInterrupt:
+        print("kwait: interrupted", file=sys.stderr)
+        code = 130
+    except BrokenPipeError:
+        # The reader of stdout (head, grep -m1) went away. Point stdout at devnull so the exit flush stays quiet.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        code = 141
+    sys.exit(code)
