@@ -247,6 +247,10 @@ The closest tools are kube-health, which also waits and reports a tree of health
 
 kwait does less in other places. It does not read container logs, which why-fail and HolmesGPT use. It covers fewer kinds of problem than the k8sgpt analyzers, and it explains one resource at a time, not the whole cluster. why-pending models the scheduler's filters in more depth than kwait's reading of the scheduler message. It needs Python, while kube-health, why-pending, why-fail, k8sgpt and Popeye ship as single binaries.
 
+## Maintainer
+
+kwait is written and maintained by Avneet Bansal ([@avneetbansal-aws](https://github.com/avneetbansal-aws)), a Senior Delivery Consultant at AWS Professional Services who builds cloud-native platforms and Generative AI systems and contributes upstream to KEDA, Argo and external-dns. More about his work is on [his website](https://avneetbansal-aws.github.io/). Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Citing
 
 kwait is archived on Zenodo. The concept DOI [10.5281/zenodo.25202829](https://doi.org/10.5281/zenodo.25202829) always points to the latest version, and each release has its own DOI (0.2.0: [10.5281/zenodo.25202830](https://doi.org/10.5281/zenodo.25202830), 0.2.1: [10.5281/zenodo.25211675](https://doi.org/10.5281/zenodo.25211675)). [CITATION.cff](CITATION.cff) holds the citation metadata, and GitHub shows it under "Cite this repository".
