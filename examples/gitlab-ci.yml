@@ -3,7 +3,7 @@ deploy:
   image: python:3.12-slim
   before_script:
     # Install kubectl and configure cluster access for your setup here.
-    - pip install --no-cache-dir kwait==0.1.4
+    - pip install --no-cache-dir kwait==0.2.2
   script:
     - kubectl apply -f deploy.yaml
     - kwait deployment/web -n shop --timeout 300 --fail-fast --json > kwait.json

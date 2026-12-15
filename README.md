@@ -28,9 +28,9 @@ kwait deployment/web -n shop --timeout 300 --fail-fast
 
 Exit code 0 means ready, 1 failed, 2 timed out, 3 could not run. A failure prints the most likely cause and the evidence. When `GITHUB_STEP_SUMMARY` is set (GitHub Actions), the outcome, cause and evidence are also appended to the job summary.
 
-Also available as a GitHub Action (avneetbansal-aws/kwait@v0.2.1), a container image (ghcr.io/avneetbansal-aws/kwait) and a single file (kwait.pyz, attached to each release with a checksum and build provenance). Details and a 2-minute trial: [docs/ADOPTION.md](docs/ADOPTION.md).
+Also available as a GitHub Action (avneetbansal-aws/kwait@v0.2.2), a container image (ghcr.io/avneetbansal-aws/kwait) and a single file (kwait.pyz, attached to each release with a checksum and build provenance). Details and a 2-minute trial: [docs/ADOPTION.md](docs/ADOPTION.md).
 
-**Maturity.** Version 0.2.1. The exit codes 0 to 3 are the stable interface. The wording of explanations and the JSON fields may still change before 1.0. The tool is read-only: the tests fail if it ever runs a `kubectl` verb other than `get`.
+**Maturity.** Version 0.2.2. The exit codes 0 to 3, and 130 for an interrupt, are the stable interface. The wording of explanations and the JSON fields may still change before 1.0. The tool is read-only: the tests fail if it ever runs a `kubectl` verb other than `get`.
 
 Every scenario was run on real kind clusters on eight Kubernetes versions (1.30 to 1.37) and on EKS Auto Mode. The expected result was written before each run. The recorded results, including the mismatches that were found and fixed, are in [docs/TESTING.md](docs/TESTING.md).
 
@@ -86,7 +86,7 @@ The progress line is printed again only when the state changes. If nothing chang
 | `--endpoints` | Also require at least one ready endpoint for every Service that selects the pods. |
 | `--fail-fast` | Stop at once when the cause will not clear by itself (image pull, configuration error, quota, webhook denial, out of memory). |
 | `--preflight` | Do not wait. Check whether the pods can be placed, given the extended resources they request (for example `nvidia.com/gpu`), the nodes and the Karpenter NodePools. See [Preflight for extended resources](#preflight-for-extended-resources). |
-| `-f`, `--file` | Wait for every resource in a manifest file. See below. |
+| `-f`, `--file` | Wait for every resource in a manifest file. `--file -` reads the manifest from standard input. See below. |
 | `--helm` | Wait for every resource of a Helm release in `--namespace`. See below. |
 | `--json` | Print one JSON result on stdout. Progress goes to stderr. |
 
@@ -202,7 +202,17 @@ When several causes apply, the most likely one prints first. Errors that stop po
 - The readiness probe fails, with the probe path and the last failure message.
 - A readiness gate is not met.
 - A custom resource has `Ready` set to `False`, with its reason and message.
+- A pod of the resource is terminating, for example the old pod of a StatefulSet rollout. The cause `pod-terminating` names the pod, its grace period and how long it has been terminating.
+- A suspended Job (cause `job-suspended`), a paused Deployment (cause `deployment-paused`) and a suspended Flux resource (`spec.suspend` true) are named as the reason that nothing progresses.
 - With `--endpoints`: the pods are Ready, but a Service that selects them has no ready endpoints.
+
+Some custom resources are judged by their own status fields, not by a `Ready` condition alone.
+
+- Argo Rollouts: `status.phase` decides. `Healthy` is ready, `Degraded` is failed, and `Paused` and `Progressing` keep waiting, with the phase message in the summary. A Rollout whose `status.observedGeneration` is older than `metadata.generation` has not seen the new spec and is not ready.
+- Crossplane: `Ready` and `Synced`. `Ready=True` with `Synced=False` is not ready, and the `Synced` message, which carries the `ReconcileError` text, is shown as a cause.
+- Flux: `Ready`, `Stalled` and `Reconciling`. A resource with `spec.suspend` set to true is named as the reason that a new spec is never observed.
+- cert-manager and any other resource: a `Ready`, `Available`, `Failed` or `Stalled` condition whose `observedGeneration` is older than `metadata.generation` is treated as not yet current.
+- A custom resource named Job, Deployment, StatefulSet, DaemonSet, ReplicaSet or Pod in another API group is not judged by the Kubernetes rule of that kind.
 
 ## Permissions
 
