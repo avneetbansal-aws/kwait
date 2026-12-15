@@ -1,0 +1,5 @@
+apiVersion: v2
+name: multi-ns
+description: One Deployment in the release namespace and one in another namespace, used by the --helm namespace test
+version: 0.1.0
+appVersion: "1.27"

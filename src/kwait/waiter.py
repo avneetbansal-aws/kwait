@@ -133,8 +133,116 @@ def kubectl_spec(obj: dict) -> str:
     return f"{kind}/{name}"
 
 
-def split_objects(objects: list, missing: list, namespace: str) -> "tuple[list, list]":
-    """Turn the objects of a manifest into wait targets and the list of skipped kinds."""
+# Built-in kinds that have no namespace. Only used for an object that kubectl reported as not found, because a live
+# object that exists tells its own scope: kubectl returns metadata.namespace for every namespaced object.
+CLUSTER_KINDS = frozenset(
+    {
+        "apiservice",
+        "certificatesigningrequest",
+        "clusterrole",
+        "clusterrolebinding",
+        "componentstatus",
+        "csidriver",
+        "csinode",
+        "customresourcedefinition",
+        "ingressclass",
+        "mutatingwebhookconfiguration",
+        "namespace",
+        "node",
+        "persistentvolume",
+        "priorityclass",
+        "runtimeclass",
+        "storageclass",
+        "validatingadmissionpolicy",
+        "validatingadmissionpolicybinding",
+        "validatingwebhookconfiguration",
+        "volumeattachment",
+    }
+)
+
+
+@dataclass
+class Doc:
+    """One document of a rendered manifest: the text and what its metadata names."""
+
+    text: str
+    kind: str = ""
+    name: str = ""
+    namespace: str = ""
+
+
+def _scalar(value: str) -> str:
+    value = value.split(" #")[0].strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+        value = value[1:-1]
+    return value
+
+
+def parse_manifest(text: str) -> list:
+    """Split a rendered manifest (`helm get manifest`, or a file) into documents and read kind, name and namespace.
+
+    This is a line reader for the shape Helm and kubectl write, with no YAML library: a top-level `kind:` and a
+    `metadata:` block whose own children are indented. Anything else leaves the field empty.
+    """
+    docs, chunk = [], []
+    for line in text.splitlines():
+        if line.rstrip() == "---" or line.startswith("--- "):
+            docs.append(chunk)
+            chunk = []
+        else:
+            chunk.append(line)
+    docs.append(chunk)
+    out = []
+    for lines in docs:
+        if not any(ln.strip() and not ln.lstrip().startswith("#") for ln in lines):
+            continue
+        doc = Doc("\n".join(lines) + "\n")
+        in_meta, indent = False, None
+        for ln in lines:
+            if not ln.strip() or ln.lstrip().startswith("#"):
+                continue
+            if not ln[0].isspace():
+                in_meta = ln.startswith("metadata:")
+                indent = None
+                if ln.startswith("kind:"):
+                    doc.kind = _scalar(ln[5:])
+                continue
+            if in_meta:
+                if indent is None:
+                    indent = len(ln) - len(ln.lstrip())
+                if len(ln) - len(ln.lstrip()) != indent:
+                    continue
+                key, _, value = ln.strip().partition(":")
+                if key == "name" and not doc.name:
+                    doc.name = _scalar(value)
+                elif key == "namespace" and not doc.namespace:
+                    doc.namespace = _scalar(value)
+        out.append(doc)
+    return out
+
+
+def missing_namespace(text: str, docs: list, default: str) -> str:
+    """The namespace of an object kubectl reported as not found: the one its manifest names, else `default`.
+
+    A cluster-scoped kind without a namespace gets none. `text` is kubectl's kind/name text.
+    """
+    kind, _, name = text.partition("/")
+    kind = kind.lower().split(".")[0]
+    for d in docs:
+        dk = d.kind.lower()
+        if d.name == name and (dk == kind or dk + "s" == kind or dk + "es" == kind or dk[:-1] + "ies" == kind):
+            if d.namespace:
+                return d.namespace
+            return "" if dk in CLUSTER_KINDS else default
+    return default
+
+
+def split_objects(objects: list, missing: list, namespace: str, docs: Optional[list] = None) -> "tuple[list, list]":
+    """Turn the objects of a manifest into wait targets and the list of skipped kinds.
+
+    Each object keeps the namespace it has in the cluster. An object with none is cluster-scoped and gets none.
+    `namespace` applies only to objects that kubectl did not find and whose manifest names no namespace.
+    """
     targets, skipped = [], []
     for obj in objects:
         meta = obj.get("metadata") if isinstance(obj.get("metadata"), dict) else {}
@@ -146,13 +254,13 @@ def split_objects(objects: list, missing: list, namespace: str) -> "tuple[list, 
             Target(
                 str(obj.get("kind", "")),
                 str(meta.get("name", "")),
-                meta.get("namespace") or namespace,
+                str(meta.get("namespace") or ""),
                 kubectl_spec(obj),
             )
         )
     for text in missing:
         kind, _, name = text.partition("/")
-        targets.append(Target(kind, name, namespace, text, missing=True))
+        targets.append(Target(kind, name, missing_namespace(text, docs or [], namespace), text, missing=True))
     return targets, skipped
 
 

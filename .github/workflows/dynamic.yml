@@ -233,10 +233,29 @@ jobs:
         run: |
           helm upgrade shop ./e2e/pipeline/chart -n rel-helm --set image.tag=1.27
           bash e2e/pipeline/gate.sh release-upgrade-good "kwait --helm after helm upgrade, good image" 0 none rel-helm 180 --helm shop
+      # Expected: helm install of release multi in rel-multi, with Deployment web in rel-multi and Deployment edge in
+      # rel-other. kwait --helm multi exits 0 and the JSON report names rel-multi for web and rel-other for edge.
+      - name: helm release, objects in two namespaces
+        id: release_two_namespaces
+        continue-on-error: true
+        env:
+          GATE_OUT: docs/e2e/dynamic-helm-release-v1.34.11
+        run: |
+          helm install multi ./e2e/pipeline/chart-ns -n rel-multi --create-namespace
+          bash e2e/pipeline/gate.sh release-two-namespaces "kwait --helm, one Deployment in another namespace" 0 none rel-multi 120 --helm multi
+          python - <<'PY'
+          import json
+          text = open("docs/e2e/dynamic-helm-release-v1.34.11/release-two-namespaces.txt", encoding="utf-8").read()
+          data = json.loads(text.split("## result (stdout)\n", 1)[1])
+          got = {r["name"]: r["namespace"] for r in data["resources"]}
+          print("namespaces in the report:", got)
+          assert got == {"web": "rel-multi", "edge": "rel-other"}, got
+          PY
       - name: Assert every gate matched its expectation
         if: always()
         env:
           OUT_INSTALL: ${{ steps.release_install.outcome }}
+          OUT_TWO: ${{ steps.release_two_namespaces.outcome }}
           OUT_BROKEN: ${{ steps.release_broken.outcome }}
           OUT_GOOD: ${{ steps.release_good.outcome }}
         run: |
@@ -245,11 +264,12 @@ jobs:
           check release-install success "$OUT_INSTALL"
           check release-upgrade-broken failure "$OUT_BROKEN"
           check release-upgrade-good success "$OUT_GOOD"
-          python e2e/pipeline_record.py docs/e2e/dynamic-helm-release-v1.34.11 "$(helm version --short)" release-install,release-upgrade-broken,release-upgrade-good || status=1
+          check release-two-namespaces success "$OUT_TWO"
+          python e2e/pipeline_record.py docs/e2e/dynamic-helm-release-v1.34.11 "$(helm version --short)" release-install,release-upgrade-broken,release-upgrade-good,release-two-namespaces || status=1
           exit $status
       - name: Clean up namespace
         if: always()
-        run: kubectl delete ns rel-helm --wait=false --ignore-not-found
+        run: kubectl delete ns rel-helm rel-multi rel-other --wait=false --ignore-not-found
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

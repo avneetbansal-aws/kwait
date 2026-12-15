@@ -27,6 +27,13 @@ Expectations, written before any run
                            The same StatefulSet rollout with --progress-timeout 30, shorter than the 60 s a pod needs to
                            stop. kwait must end the wait with exit 2 and the first cause pod-terminating. This shows the
                            limit working and why it must be larger than the longest step.
+  helm-release-two-namespaces
+                           Run by the helm-release job of dynamic.yml, not by e2e/run.py. Release "multi" installed in
+                           namespace rel-multi from e2e/pipeline/chart-ns: a Namespace object, Deployment web with no
+                           namespace, and Deployment edge in namespace rel-other. Before the fix, kwait --helm passed
+                           -n rel-multi to kubectl get -f, and kubectl refused it for edge: exit 3 and no result. Expected
+                           now: exit 0, no cause, and the JSON report names namespace rel-multi for web and rel-other
+                           for edge. The Namespace object is skipped, so it is not in the report.
 """
 
 from __future__ import annotations
