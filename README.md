@@ -62,6 +62,7 @@ kwait deploy/web --endpoints
 kwait job/migrate --fail-fast --json
 kwait mydatabases.example.io/orders -n prod
 kwait --file k8s/app.yaml -n shop
+helm template shop ./chart | kwait --file -
 kwait --helm shop -n shop
 ```
 
@@ -71,11 +72,11 @@ The progress line is printed again only when the state changes. If nothing chang
 
 | Option | Meaning |
 | --- | --- |
-| `-n`, `--namespace` | Namespace, default `default`. |
+| `-n`, `--namespace` | Namespace, default `default`. With `--file` and no `-n`, each object is read in the namespace its manifest names. |
 | `--context` | kubectl context, default is the current one. |
 | `--timeout` | Seconds to wait, default 300. kubectl calls may use up to 10% more (at most 10 seconds) to explain the timeout, then they are stopped. |
 | `--progress-timeout` | Stop with exit 2 when the observed state has not changed for this many seconds, whatever `--timeout` still allows. Default 0 (off). See [Slow rollouts and stuck rollouts](#slow-rollouts-and-stuck-rollouts). |
-| `--interval` | Seconds between checks, default 2. |
+| `--interval` | Seconds between checks, default 2. Must be more than 0. |
 | `--stall` | Seconds without change before the first explanation, default 30. |
 | `--settle` | Seconds the resource must stay ready with no container restarts before kwait reports ready. Default 10. The resource's `minReadySeconds` is used when it is larger. 0 turns the check off. |
 | `--endpoints` | Also require at least one ready endpoint for every Service that selects the pods. |
@@ -179,7 +180,10 @@ Known problem with vLLM on Kubernetes: a Service named `vllm` makes Kubernetes i
 | 0 | Ready. |
 | 1 | Failed. The resource reported a failure, or `--fail-fast` found a cause that will not clear. With `--preflight`, the pods cannot be placed. |
 | 2 | Timed out. Either --timeout passed, or --progress-timeout seconds went by with no change. |
-| 3 | Could not run. The resource was not found, `kubectl` is missing, or the arguments are wrong. With `--file` and `--helm` also: the file has nothing to wait for, or a named object does not exist. |
+| 3 | Could not run. The resource was not found, `kubectl` is missing, or the arguments are wrong. A numeric option (`--timeout`, `--progress-timeout`, `--interval`, `--stall`, `--settle`, `--llm-timeout`) that is nan, infinite or negative, or an `--interval` or `--llm-timeout` of 0, gives exit 3 and names the option. With `--file` and `--helm` also: the file has nothing to wait for, or a named object does not exist. After the resource has been seen once, a failed `kubectl get` does not end the wait: kwait polls again, and exit 3 follows only after 3 failed polls in a row. A resource that is not found on the first poll still gives exit 3 at once. |
+| 130 | Interrupted with Ctrl-C (SIGINT). kwait prints `kwait: interrupted` and nothing else. |
+| 141 | The reader of standard output closed the pipe, for example `kwait ... \| head -1`. kwait stops the wait without a traceback. |
+| 143 | Terminated by SIGTERM. kwait stops a `kubectl port-forward` that it started for `--llm-service` before it exits. |
 
 ## What it can explain
 
