@@ -191,6 +191,8 @@ Known problem with vLLM on Kubernetes: a Service named `vllm` makes Kubernetes i
 
 ## What it can explain
 
+Native sidecars (`initContainers` with `restartPolicy: Always`) count in the pod's ready-container summary. A running sidecar that is not ready names its readiness probe; a sidecar whose startup probe has not passed is explained even while the pod is Pending. Both cases are covered by unit tests and kind scenarios on Kubernetes v1.37.0.
+
 When several causes apply, the most likely one prints first. Errors that stop pod creation rank above scheduling problems, and scheduling problems rank above probe failures. Within one kind of cause, the larger share of nodes or pods ranks first. When pods of one rollout have different problems, for example one pod that cannot be scheduled and another that runs but fails its readiness probe, the scheduling cause prints first and the probe failure is listed after it. This case is covered by a unit test and a kind scenario.
 
 - A ResourceQuota, an admission webhook or Pod Security Admission blocks creating pods.

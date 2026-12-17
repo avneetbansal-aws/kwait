@@ -839,3 +839,37 @@ data: {a: b}
         expect_cause=None,
     ),
 ]
+
+# Native sidecars participate in readiness even though they are init containers.
+for probe in ("readiness", "startup"):
+    SCENARIOS.append(
+        dict(
+            id=f"sidecar-{probe}-probe",
+            title=f"Native sidecar running with a failing {probe} probe",
+            kind="container",
+            manifest=f"""
+apiVersion: v1
+kind: Pod
+metadata: {{name: sidecar-probe}}
+spec:
+  initContainers:
+  - name: sidecar
+    image: busybox:1.36
+    restartPolicy: Always
+    command: ["sh", "-c", "sleep 3600"]
+    {probe}Probe:
+      exec: {{command: ["false"]}}
+      periodSeconds: 2
+      failureThreshold: 1000
+  containers:
+  - name: app
+    image: busybox:1.36
+    command: ["sh", "-c", "sleep 3600"]
+""",
+            resource="pod/sidecar-probe",
+            timeout=25,
+            expect_exit=2,
+            expect_cause="probe-failing",
+            settle=8,
+        )
+    )

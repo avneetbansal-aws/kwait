@@ -1,0 +1,64 @@
+{
+  "versions": {
+    "client": "v1.36.1",
+    "server": "v1.37.0"
+  },
+  "scenarios": [
+    {
+      "id": "sidecar-readiness-probe",
+      "title": "Native sidecar running with a failing readiness probe",
+      "kind": "container",
+      "expected": {
+        "exit": 2,
+        "cause": "probe-failing"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "probe-failing",
+        "cause_title": "The readiness probe is failing",
+        "evidence": "container \"sidecar\" (exec command false): Readiness probe failed:",
+        "summary": "Running, 1/2 containers ready",
+        "elapsed_seconds": 25.1,
+        "all_causes": [
+          "probe-failing"
+        ],
+        "llm": null
+      },
+      "metrics": null,
+      "cluster_note": null,
+      "runs": 1,
+      "runs_matched": 1,
+      "status": "match",
+      "note": ""
+    },
+    {
+      "id": "sidecar-startup-probe",
+      "title": "Native sidecar running with a failing startup probe",
+      "kind": "container",
+      "expected": {
+        "exit": 2,
+        "cause": "probe-failing"
+      },
+      "actual": {
+        "exit": 2,
+        "outcome": "timeout",
+        "cause": "probe-failing",
+        "cause_title": "The startup probe is failing",
+        "evidence": "container \"sidecar\" (exec command false): Startup probe failed:",
+        "summary": "Pending, 0/2 containers ready",
+        "elapsed_seconds": 25.1,
+        "all_causes": [
+          "probe-failing"
+        ],
+        "llm": null
+      },
+      "metrics": null,
+      "cluster_note": null,
+      "runs": 1,
+      "runs_matched": 1,
+      "status": "match",
+      "note": ""
+    }
+  ]
+}
