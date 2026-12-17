@@ -400,6 +400,18 @@ def test_native_sidecar_readiness_is_explained():
     assert "readiness" in c.title.lower()
 
 
+def test_readiness_gate_waits_for_native_sidecar():
+    p = sidecar_pod()
+    p["spec"]["readinessGates"] = [{"conditionType": "example.com/registered"}]
+    causes = top(Cluster(p, pods=[p]), p)
+    assert any(c.code == "probe-failing" for c in causes)
+    assert all(c.code != "readiness-gate" for c in causes)
+
+    p["status"]["initContainerStatuses"][0]["ready"] = True
+    causes = top(Cluster(p, pods=[p]), p)
+    assert any(c.code == "readiness-gate" for c in causes)
+
+
 def test_native_sidecar_startup_is_explained_while_pending():
     p = sidecar_pod(started=False, phase="Pending")
     c = top(Cluster(p, pods=[p]), p)[0]

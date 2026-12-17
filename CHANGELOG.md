@@ -4,6 +4,7 @@ All notable changes are listed here. The format follows Keep a Changelog and the
 
 ## Unreleased
 ### Fixed
+- Readiness gate diagnostics now wait for native sidecars to be ready, just as they do for application containers.
 - Native sidecars now count in pod readiness summaries and name a failing readiness or startup probe, including a pod held Pending by sidecar startup. Ordinary init containers remain outside the readiness count. Unit tests and two kind scenarios on Kubernetes v1.37.0 cover the behavior.
 
 ## 0.2.2 - 2026-12-14
