@@ -26,8 +26,12 @@ def test_dynamic_ids_unique_and_not_in_default_set():
     assert not set(ids) & {sc["id"] for sc in SCENARIOS}
 
 
-def test_default_scenario_list_unchanged():
-    assert len(SCENARIOS) == 43
+def test_default_scenario_list_includes_native_sidecar_probes():
+    assert len(SCENARIOS) == 45
+    by_id = {sc["id"]: sc for sc in SCENARIOS}
+    for name in ("sidecar-readiness-probe", "sidecar-startup-probe"):
+        assert by_id[name]["expect_exit"] == 2
+        assert by_id[name]["expect_cause"] == "probe-failing"
 
 
 def test_file_scenarios_say_which_outcome_each_resource_should_have():

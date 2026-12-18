@@ -13,6 +13,7 @@ from builders import (
     pod,
     replicaset,
     service,
+    sidecar_pod,
     waiting_pod,
 )
 
@@ -390,3 +391,28 @@ def test_exit_137_with_memory_limit_is_reported_as_likely_oom():
 def test_exit_137_without_memory_limit_stays_a_crash_loop():
     pods = [waiting_pod("web-abc-1", "CrashLoopBackOff", last={"reason": "Error", "exitCode": 137}, restarts=3)]
     assert top(Cluster(deployment(), pods=pods), deployment(available=0))[0].code == "crash-loop"
+
+
+def test_native_sidecar_readiness_is_explained():
+    p = sidecar_pod()
+    c = top(Cluster(p, pods=[p]), p)[0]
+    assert c.code == "probe-failing" and "sidecar" in c.evidence
+    assert "readiness" in c.title.lower()
+
+
+def test_native_sidecar_startup_is_explained_while_pending():
+    p = sidecar_pod(started=False, phase="Pending")
+    c = top(Cluster(p, pods=[p]), p)[0]
+    assert c.code == "probe-failing" and "sidecar" in c.evidence
+    assert "startup" in c.title.lower()
+
+
+def test_pod_summary_counts_native_sidecar():
+    assert "1/2 containers ready" in evaluate(sidecar_pod()).summary
+    assert "2/2 containers ready" in evaluate(sidecar_pod(ready=True)).summary
+
+
+def test_ordinary_init_container_does_not_count_as_readiness_container():
+    p = sidecar_pod(restartable=False)
+    assert "1/1 containers ready" in evaluate(p).summary
+    assert not top(Cluster(p, pods=[p]), p)

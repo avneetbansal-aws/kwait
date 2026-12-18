@@ -32,6 +32,18 @@ def dicts(obj: dict, key: str) -> list:
     return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
 
 
+def readiness_containers(obj: dict) -> list:
+    """Native sidecars participate in Pod readiness; ordinary init containers do not."""
+    status = section(obj, "status")
+    native_names = {
+        c.get("name")
+        for c in dicts(section(obj, "spec"), "initContainers")
+        if c.get("restartPolicy") == "Always" and isinstance(c.get("name"), str)
+    }
+    sidecars = [c for c in dicts(status, "initContainerStatuses") if c.get("name") in native_names]
+    return dicts(status, "containerStatuses") + sidecars
+
+
 def condition(obj: dict, ctype: str) -> dict:
     conditions = section(obj, "status").get("conditions")
     for cond in conditions if isinstance(conditions, list) else []:
@@ -166,7 +178,7 @@ def _pod(obj: dict) -> Status:
         return Status(READY, "pod completed")
     if phase == "Failed":
         return Status(FAILED, "pod failed", st.get("reason", ""))
-    cs = st.get("containerStatuses") or []
+    cs = readiness_containers(obj)
     ready = sum(1 for c in cs if c.get("ready"))
     summary = f"{phase}, {ready}/{len(cs)} containers ready"
     if phase == "Running" and condition(obj, "Ready").get("status") == "True":

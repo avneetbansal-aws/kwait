@@ -2,6 +2,10 @@
 
 All notable changes are listed here. The format follows Keep a Changelog and the project uses Semantic Versioning. Before 1.0, explanation wording and JSON fields may change in a minor version. Exit codes 0 to 3 are the stable interface.
 
+## Unreleased
+### Fixed
+- Native sidecars now count in pod readiness summaries and name a failing readiness or startup probe, including a pod held Pending by sidecar startup. Ordinary init containers remain outside the readiness count. Unit tests and two kind scenarios on Kubernetes v1.37.0 cover the behavior.
+
 ## 0.2.2 - 2026-12-14
 ### Changed
 - The container image bundles kubectl v1.35.12 (was v1.35.0), built with a newer Go toolchain. The sha256 check in the Dockerfile uses the published value.

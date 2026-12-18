@@ -236,3 +236,26 @@ class FakeClock:
 
     def sleep(self, seconds):
         self.now += seconds
+
+
+def sidecar_pod(*, ready=False, started=True, phase="Running", restartable=True):
+    p = pod(
+        ready=ready,
+        phase=phase,
+        spec_extra={
+            "initContainers": [
+                {
+                    "name": "sidecar",
+                    "image": "web:1",
+                    **({"restartPolicy": "Always"} if restartable else {}),
+                    "readinessProbe": {"exec": {"command": ["false"]}},
+                    "startupProbe": {"exec": {"command": ["false"]}},
+                }
+            ]
+        },
+    )
+    p["status"]["containerStatuses"][0]["ready"] = True
+    p["status"]["initContainerStatuses"] = [
+        {"name": "sidecar", "ready": ready, "started": started, "state": {"running": {}}, "restartCount": 0}
+    ]
+    return p
