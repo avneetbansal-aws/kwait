@@ -28,9 +28,9 @@ kwait deployment/web -n shop --timeout 300 --fail-fast
 
 Exit code 0 means ready, 1 failed, 2 timed out, 3 could not run. A failure prints the most likely cause and the evidence. When `GITHUB_STEP_SUMMARY` is set (GitHub Actions), the outcome, cause and evidence are also appended to the job summary.
 
-Also available as a GitHub Action (avneetbansal-aws/kwait@v0.2.2), a container image (ghcr.io/avneetbansal-aws/kwait) and a single file (kwait.pyz, attached to each release with a checksum and build provenance). Details and a 2-minute trial: [docs/ADOPTION.md](docs/ADOPTION.md).
+Also available as a GitHub Action (avneetbansal-aws/kwait@v0.2.3), a container image (ghcr.io/avneetbansal-aws/kwait) and a single file (kwait.pyz, attached to each release with a checksum and build provenance). Details and a 2-minute trial: [docs/ADOPTION.md](docs/ADOPTION.md).
 
-**Maturity.** Version 0.2.2. The exit codes 0 to 3, and 130 for an interrupt, are the stable interface. The wording of explanations and the JSON fields may still change before 1.0. The tool is read-only: the tests fail if it ever runs a `kubectl` verb other than `get`.
+**Maturity.** Version 0.2.3. The exit codes 0 to 3, and 130 for an interrupt, are the stable interface. The wording of explanations and the JSON fields may still change before 1.0. The tool is read-only: the tests fail if it ever runs a `kubectl` verb other than `get`.
 
 Every scenario was run on real kind clusters on eight Kubernetes versions (1.30 to 1.37) and on EKS Auto Mode. The expected result was written before each run. The recorded results, including the mismatches that were found and fixed, are in [docs/TESTING.md](docs/TESTING.md).
 
