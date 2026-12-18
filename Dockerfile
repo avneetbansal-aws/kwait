@@ -23,6 +23,11 @@ FROM ${PYTHON_IMAGE}
 LABEL org.opencontainers.image.source="https://github.com/avneetbansal-aws/kwait" \
       org.opencontainers.image.description="Wait until a Kubernetes resource is ready, and say why when it is not." \
       org.opencontainers.image.licenses="MIT"
+# Debian security updates. Remove once the base digest carries the fixes (issue #50).
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=build /kubectl /usr/local/bin/kubectl
 RUN --mount=type=bind,from=build,source=/wheels,target=/wheels \
     pip install --no-cache-dir --no-index --find-links /wheels kwait \
