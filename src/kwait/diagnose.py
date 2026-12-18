@@ -640,7 +640,7 @@ def _n(value) -> int:
 def _gate_causes(pod: dict) -> list:
     gates = dicts(section(pod, "spec"), "readinessGates")
     status = section(pod, "status")
-    if not gates or not all(cs.get("ready") for cs in status.get("containerStatuses") or [{}]):
+    if not gates or not status.get("containerStatuses") or not all(cs.get("ready") for cs in readiness_containers(pod)):
         return []
     name = _name(pod)
     out = []

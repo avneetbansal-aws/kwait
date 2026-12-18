@@ -4,6 +4,7 @@ All notable changes are listed here. The format follows Keep a Changelog and the
 
 ## 0.2.3 - 2026-12-18
 ### Fixed
+- Readiness gate diagnostics now wait for native sidecars to be ready, just as they do for application containers.
 - Native sidecars now count in pod readiness summaries and name a failing readiness or startup probe, including a pod held Pending by sidecar startup. Ordinary init containers remain outside the readiness count. Unit tests and two kind scenarios on Kubernetes v1.37.0 cover the behavior.
 - The container image installs the available Debian security updates at build time, which clears the fixable HIGH findings in libc6, libc-bin, openssl, libssl3t64, openssl-provider-legacy, libzstd1, login.defs and passwd. The kubectl binary findings remain until a kubectl release built with a newer Go toolchain (#50).
 
