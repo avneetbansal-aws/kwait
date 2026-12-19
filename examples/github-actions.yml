@@ -20,7 +20,7 @@ jobs:
 
       # Option 1: the reusable action.
       - name: Wait for the rollout
-        uses: avneetbansal-aws/kwait@v0.2.2
+        uses: avneetbansal-aws/kwait@v0.2.4
         with:
           resource: deployment/web
           namespace: shop
@@ -28,5 +28,5 @@ jobs:
           fail-fast: "true"
 
       # Option 2: install it yourself.
-      # - run: pipx install kwait==0.2.2
+      # - run: pipx install kwait==0.2.4
       # - run: kwait deployment/web -n shop --timeout 300 --fail-fast

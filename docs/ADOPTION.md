@@ -45,7 +45,7 @@ kubectl delete namespace demo
 ## Other ways to run it
 GitHub Action. Pin the ref to a release tag. The action installs the kwait version that ships with that tag, so the tag pins kwait as well. It needs `kubectl` and cluster access from an earlier step.
 ```
-- uses: avneetbansal-aws/kwait@v0.2.2
+- uses: avneetbansal-aws/kwait@v0.2.4
   with:
     resource: deployment/web
     namespace: shop
@@ -58,12 +58,12 @@ Container image. It holds kwait and `kubectl` and runs as user 10001. The kubeco
 ```
 docker run --rm --network host \
   -v "$HOME/.kube/config:/home/kwait/.kube/config:ro" \
-  ghcr.io/avneetbansal-aws/kwait:0.2.2 deployment/web -n shop --fail-fast
-gh attestation verify oci://ghcr.io/avneetbansal-aws/kwait:0.2.2 --repo avneetbansal-aws/kwait
+  ghcr.io/avneetbansal-aws/kwait:0.2.4 deployment/web -n shop --fail-fast
+gh attestation verify oci://ghcr.io/avneetbansal-aws/kwait:0.2.4 --repo avneetbansal-aws/kwait
 ```
 Single file. `kwait.pyz` needs only Python 3.10 or newer and no pip install. Download it from the release page, then verify and run it.
 ```
-gh release download v0.2.2 --repo avneetbansal-aws/kwait --pattern kwait.pyz --pattern SHA256SUMS
+gh release download v0.2.4 --repo avneetbansal-aws/kwait --pattern kwait.pyz --pattern SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 gh attestation verify kwait.pyz --repo avneetbansal-aws/kwait
 python3 kwait.pyz deployment/web -n shop --fail-fast

@@ -58,5 +58,5 @@ spec:
       restartPolicy: Never
       containers:
         - name: kwait
-          image: ghcr.io/avneetbansal-aws/kwait:0.2.2
+          image: ghcr.io/avneetbansal-aws/kwait:0.2.4
           args: ["deployment/web", "-n", "NAMESPACE", "--timeout", "300", "--fail-fast"]
